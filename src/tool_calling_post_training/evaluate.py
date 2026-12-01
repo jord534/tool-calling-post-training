@@ -221,10 +221,11 @@ def paired_ci(dir_a: str, dir_b: str, test_name: str, score: str, categories: li
     if not ids:
         raise ValueError(f"No common items for {test_name} / {score} in {dir_a} and {dir_b}")
     diffs = [a[i] - b[i] for i in ids]
-    return {"diff": sum(diffs) / len(diffs), "ci95": bootstrap_ci(diffs), "n": len(ids)}
+    result = bootstrap_ci(diffs)
+    return {"diff": result["mean"], "ci95": result["ci95"], "n": result["n"]}
 
 
-def bootstrap_ci(values: list[float], n_resamples: int = 1000, seed: int = 0) -> tuple[float, float]:
+def bootstrap_ci(values: list[float], n_resamples: int = 1000, seed: int = 0) -> dict:
     # 95% interval of the mean, by resampling items with replacement
     rng = random.Random(seed)
     n = len(values)
