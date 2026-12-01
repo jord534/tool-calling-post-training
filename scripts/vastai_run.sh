@@ -13,7 +13,7 @@ DATA_CONFIG="configs/data/xlam.yaml"
 BENCH_CONFIG="configs/eval/benchmarks.yaml"
 MODELS="${MODELS:-b0 ref}"
 BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
-TOKEN_BUDGET="${TOKEN_BUDGET:-}"  # set = batch by tokens instead (replaces BATCH_SIZE); keep the same value for every model you compare
+TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
 QUERY="${QUERY:-num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true}"
 GPU_NAMES="A100|PRO 6000"     # only these gpus are kept from the search

@@ -124,6 +124,26 @@ def get_allocated_memory(device: torch.device):
         return torch.mps.current_allocated_memory() / (1024**3)
 
 
+def auto_token_budget(model, safety: float = 2.0, overhead_gib: float = 5.0) -> int:
+    # the largest token budget whose kv cache fits in the gpu memory left after loading the model
+    # kv cache per token = 2 (k and v) x layers x kv heads x head dim x bytes per value
+    # safety 2: room for freed blocks the allocator can't reuse, and for prefill activations
+    if model.device.type != "cuda":
+        raise RuntimeError(f"--token-budget auto needs a cuda gpu, got {model.device.type}: use --batch-size")
+    cfg = model.config
+    head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads
+    kv_heads = getattr(cfg, "num_key_value_heads", None) or cfg.num_attention_heads
+    kv_bytes_per_token = 2 * cfg.num_hidden_layers * kv_heads * head_dim * model.dtype.itemsize
+    free_bytes, total_bytes = torch.cuda.mem_get_info(model.device)
+    usable = free_bytes - overhead_gib * 1024**3
+    if usable <= 0:
+        raise RuntimeError(f"only {free_bytes / 1024**3:.1f} GiB free on the gpu, less than the {overhead_gib} GiB overhead")
+    budget = int(usable / (kv_bytes_per_token * safety)) // 1024 * 1024  # round down to a multiple of 1024
+    print(f"token budget auto: {free_bytes / 1024**3:.1f} of {total_bytes / 1024**3:.1f} GiB free, "
+          f"{kv_bytes_per_token / 1024**2:.3f} MiB per token -> {budget} tokens")
+    return budget
+
+
 def make_batches(lengths: list[int], batch_size: int, max_new_tokens: int, token_budget: int | None = None) -> list[list[int]]:
     # prompt indices grouped into batches, shortest prompts first
     # no token_budget: fixed batch_size
@@ -249,7 +269,7 @@ def summarize(rows: list[dict]) -> dict:
 #### MAIN
 def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str, limit: int | None,
              system_override: str | None, overwrite: bool, batch_size:int|None, max_new_tokens:int|None,
-             token_budget: int | None = None):
+             token_budget: int | str | None = None):
     model_cfg = find_model(load_yaml(models_path), model_name)
     bench = load_yaml(benchmarks_path)
     cache_dir = REPO_ROOT / bench["xlam_cache"]
@@ -282,6 +302,8 @@ def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str,
         gen["max_new_tokens"] = max_new_tokens
     if token_budget:
         gen["token_budget"] = token_budget  # replaces batch_size
+    if gen.get("token_budget") == "auto":
+        gen["token_budget"] = auto_token_budget(model)  # metrics.json records the number it picked
     prompts = render_prompts(items, tokenizer, system_message)
     texts = generate_answers(model, tokenizer, prompts, gen["batch_size"], gen["max_new_tokens"], gen.get("token_budget"))
 
@@ -332,7 +354,8 @@ if __name__ == "__main__":
 
     parser.add_argument("--batch-size", type=int, default=None, help="override generation.batch_size (small on the mac)")
     parser.add_argument("--max-new-tokens", type=int, default=None, help="override generation.max_new_tokens")
-    parser.add_argument("--token-budget", type=int, default=None, help="batch by tokens instead of batch_size: size x (longest prompt + max_new_tokens) <= budget (gpu only)")
+    parser.add_argument("--token-budget", type=lambda v: v if v == "auto" else int(v), default=None,
+                        help="batch by tokens instead of batch_size: size x (longest prompt + max_new_tokens) <= budget; 'auto' = fit the free gpu memory")
     args = parser.parse_args()
 
     evaluate(args.model, args.models, args.benchmarks, args.mode, args.limit, args.system_message, args.overwrite, args.batch_size, args.max_new_tokens, args.token_budget)
