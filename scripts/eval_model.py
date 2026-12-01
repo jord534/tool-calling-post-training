@@ -124,6 +124,26 @@ def get_allocated_memory(device: torch.device):
         return torch.mps.current_allocated_memory() / (1024**3)
 
 
+def make_batches(lengths: list[int], batch_size: int, max_new_tokens: int, token_budget: int | None = None) -> list[list[int]]:
+    # prompt indices grouped into batches, shortest prompts first
+    # no token_budget: fixed batch_size
+    # token_budget: a batch grows while size x (longest prompt + max_new_tokens) <= token_budget,
+    # so every batch has about the same kv cache: big batches of short prompts, small batches of long ones
+    order = sorted(range(len(lengths)), key=lambda i: lengths[i])
+    if not token_budget:
+        return [order[start : start + batch_size] for start in range(0, len(order), batch_size)]
+    batches, batch = [], []
+    for i in order:
+        # sorted: the new prompt is the longest of the batch, it sets the padded length
+        if batch and (len(batch) + 1) * (lengths[i] + max_new_tokens) > token_budget:
+            batches.append(batch)
+            batch = []
+        batch.append(i)  # a prompt longer than the budget alone still gets a batch of 1
+    if batch:
+        batches.append(batch)
+    return batches
+
+
 @torch.no_grad()
 def generate_answers(
     model,
@@ -131,6 +151,7 @@ def generate_answers(
     prompts: list[str],
     batch_size: int,
     max_new_tokens: int,
+    token_budget: int | None = None,
     show_progress: bool = True,
 ) -> list[str]:
     # greedy decoding, in batches of similar lengths; returns only the generated text, in the input order
@@ -138,15 +159,16 @@ def generate_answers(
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
+    lengths = [len(tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts]
+    batches = make_batches(lengths, batch_size, max_new_tokens, token_budget)
     answers = [None] * len(prompts)
-    print("longest prompt:", max(len(tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts), "tokens")
-    with tqdm(total=len(order), desc="Generating answers", disable=not show_progress) as pbar:
-        for start in range(0, len(order), batch_size):
+    print("longest prompt:", max(lengths), "tokens")
+    print(f"{len(batches)} batches, sizes {len(batches[0])} to {min(len(b) for b in batches)}")
+    with tqdm(total=len(prompts), desc="Generating answers", disable=not show_progress) as pbar:
+        for batch_ids in batches:
             mem = get_allocated_memory(model.device)
             print(f"\nCurrently allocated memory on {model.device}: {mem} GiB")
-            
-            batch_ids = order[start : start + batch_size]
+
             # the template already wrote the begin-of-sentence token as text: don't add another one
             inputs = tokenizer(
                 [prompts[i] for i in batch_ids],
@@ -226,7 +248,8 @@ def summarize(rows: list[dict]) -> dict:
 
 #### MAIN
 def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str, limit: int | None,
-             system_override: str | None, overwrite: bool, batch_size:int|None, max_new_tokens:int|None):
+             system_override: str | None, overwrite: bool, batch_size:int|None, max_new_tokens:int|None,
+             token_budget: int | None = None):
     model_cfg = find_model(load_yaml(models_path), model_name)
     bench = load_yaml(benchmarks_path)
     cache_dir = REPO_ROOT / bench["xlam_cache"]
@@ -257,8 +280,10 @@ def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str,
         gen["batch_size"] = batch_size
     if max_new_tokens:
         gen["max_new_tokens"] = max_new_tokens
+    if token_budget:
+        gen["token_budget"] = token_budget  # replaces batch_size
     prompts = render_prompts(items, tokenizer, system_message)
-    texts = generate_answers(model, tokenizer, prompts, gen["batch_size"], gen["max_new_tokens"])
+    texts = generate_answers(model, tokenizer, prompts, gen["batch_size"], gen["max_new_tokens"], gen.get("token_budget"))
 
     rows = []
     for item, text in zip(items, texts):
@@ -307,7 +332,8 @@ if __name__ == "__main__":
 
     parser.add_argument("--batch-size", type=int, default=None, help="override generation.batch_size (small on the mac)")
     parser.add_argument("--max-new-tokens", type=int, default=None, help="override generation.max_new_tokens")
+    parser.add_argument("--token-budget", type=int, default=None, help="batch by tokens instead of batch_size: size x (longest prompt + max_new_tokens) <= budget (gpu only)")
     args = parser.parse_args()
 
-    evaluate(args.model, args.models, args.benchmarks, args.mode, args.limit, args.system_message, args.overwrite, args.batch_size, args.max_new_tokens)
+    evaluate(args.model, args.models, args.benchmarks, args.mode, args.limit, args.system_message, args.overwrite, args.batch_size, args.max_new_tokens, args.token_budget)
 ####
