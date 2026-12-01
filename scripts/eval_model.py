@@ -2,6 +2,7 @@ import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from tqdm.auto import tqdm
 
 import torch
 import yaml
@@ -116,9 +117,22 @@ def render_prompts(items: list[dict], tokenizer, system_message) -> list[str]:
         prompts.append(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True))
     return prompts
 
+def get_allocated_memory(device: torch.device):
+    if device.type == "cuda":
+        return torch.cuda.max_memory_allocated() / (1024**3)
+    if device.type == "mps":
+        return torch.mps.current_allocated_memory() / (1024**3)
+
 
 @torch.no_grad()
-def generate_answers(model, tokenizer, prompts: list[str], batch_size: int, max_new_tokens: int) -> list[str]:
+def generate_answers(
+    model,
+    tokenizer,
+    prompts: list[str],
+    batch_size: int,
+    max_new_tokens: int,
+    show_progress: bool = True,
+) -> list[str]:
     # greedy decoding, in batches of similar lengths; returns only the generated text, in the input order
     tokenizer.padding_side = "left"  # left padding: every prompt ends where generation starts
     if tokenizer.pad_token is None:
@@ -126,24 +140,34 @@ def generate_answers(model, tokenizer, prompts: list[str], batch_size: int, max_
 
     order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
     answers = [None] * len(prompts)
-    for start in range(0, len(order), batch_size):
-        batch_ids = order[start:start + batch_size]
-        # the template already wrote the begin-of-sentence token as text: don't add another one
-        inputs = tokenizer([prompts[i] for i in batch_ids], return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
-        outputs = model.generate(
-            **inputs,
-            do_sample=False,  # greedy decoding for reproducibility
-            max_new_tokens=max_new_tokens,
-            eos_token_id=tokenizer.eos_token_id,
-            pad_token_id=tokenizer.pad_token_id,
-        )
-        new_tokens = outputs[:, inputs["input_ids"].shape[1]:]  # same prompt length for the whole batch
-        for i, text in zip(batch_ids, tokenizer.batch_decode(new_tokens, skip_special_tokens=True)):
-            answers[i] = text
-        print(f"  generated {min(start + batch_size, len(order))}/{len(order)}")
-    return answers
-####
+    print("longest prompt:", max(len(tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts), "tokens")
+    with tqdm(total=len(order), desc="Generating answers", disable=not show_progress) as pbar:
+        for start in range(0, len(order), batch_size):
+            mem = get_allocated_memory(model.device)
+            print(f"\nCurrently allocated memory on {model.device}: {mem} GiB")
+            
+            batch_ids = order[start : start + batch_size]
+            # the template already wrote the begin-of-sentence token as text: don't add another one
+            inputs = tokenizer(
+                [prompts[i] for i in batch_ids],
+                return_tensors="pt",
+                padding=True,
+                add_special_tokens=False,
+            ).to(model.device)
+            outputs = model.generate(
+                **inputs,
+                do_sample=False,  # greedy decoding for reproducibility
+                max_new_tokens=max_new_tokens,
+                eos_token_id=tokenizer.eos_token_id,
+                pad_token_id=tokenizer.pad_token_id,
+            )
+            new_tokens = outputs[:, inputs["input_ids"].shape[1] :]  # same prompt length for the whole batch
+            decoded = tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
+            for i, text in zip(batch_ids, decoded):
+                answers[i] = text
+            pbar.update(len(batch_ids))
 
+    return answers
 
 #### SCORING
 def score_item(item: dict, text: str) -> dict:
@@ -202,7 +226,7 @@ def summarize(rows: list[dict]) -> dict:
 
 #### MAIN
 def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str, limit: int | None,
-             system_override: str | None, overwrite: bool):
+             system_override: str | None, overwrite: bool, batch_size:int|None, max_new_tokens:int|None):
     model_cfg = find_model(load_yaml(models_path), model_name)
     bench = load_yaml(benchmarks_path)
     cache_dir = REPO_ROOT / bench["xlam_cache"]
@@ -227,7 +251,12 @@ def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str,
     tokenizer = get_tokenizer(model_cfg["path"], model_cfg["revision"])
     model = get_model(model_cfg["path"], model_cfg["revision"], device)
 
-    gen = bench["generation"]
+        # in evaluate(), replace `gen = bench["generation"]` with:
+    gen = dict(bench["generation"])
+    if batch_size:
+        gen["batch_size"] = batch_size
+    if max_new_tokens:
+        gen["max_new_tokens"] = max_new_tokens
     prompts = render_prompts(items, tokenizer, system_message)
     texts = generate_answers(model, tokenizer, prompts, gen["batch_size"], gen["max_new_tokens"])
 
@@ -275,7 +304,10 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=None, help="only the first N items of each test set (smoke test)")
     parser.add_argument("--system-message", default=None, help="override the training system message (b0 side check)")
     parser.add_argument("--overwrite", action="store_true")
+
+    parser.add_argument("--batch-size", type=int, default=None, help="override generation.batch_size (small on the mac)")
+    parser.add_argument("--max-new-tokens", type=int, default=None, help="override generation.max_new_tokens")
     args = parser.parse_args()
 
-    evaluate(args.model, args.models, args.benchmarks, args.mode, args.limit, args.system_message, args.overwrite)
+    evaluate(args.model, args.models, args.benchmarks, args.mode, args.limit, args.system_message, args.overwrite, args.batch_size, args.max_new_tokens)
 ####

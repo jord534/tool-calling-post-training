@@ -1,6 +1,6 @@
 # scripts/fetch_benchmarks.py clones bfcl and when2call at these commits
 
-xlam_cache: artifacts/data/XXX # need to specify after preparing data
+xlam_cache: artifacts/data/xlam-function-calling-60k_7c80e6bf # need to specify after preparing data
 
 bfcl:
   repo: https://github.com/ShishirPatil/gorilla.git

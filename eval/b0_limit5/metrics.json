@@ -1,0 +1,44 @@
+{
+  "model": {
+    "name": "b0",
+    "path": "deepseek-ai/deepseek-coder-1.3b-instruct",
+    "revision": "e063262dac8366fc1f28a4da0ff3c50ea66259ca"
+  },
+  "mode": "test",
+  "limit": 5,
+  "system_message": "\n",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 256,
+    "batch_size": 2
+  },
+  "benchmarks": {
+    "bfcl_commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "when2call_commit": "ecc8d42388e91ab37e7e737d48e16e8ecea3d1dc",
+    "xlam_cache": "artifacts/data/xlam-function-calling-60k_7c80e6bf"
+  },
+  "device": "mps",
+  "created_at": "2026-11-28T17:48:17.600037+00:00",
+  "results": {
+    "bfcl": {
+      "simple_python": {
+        "n": 5,
+        "accuracy": 0.6,
+        "parse_ok": 0.8
+      }
+    },
+    "when2call": {
+      "n": 5,
+      "over_calling": 1.0,
+      "call_rate_on_tool_call_items": null,
+      "parse_ok": 1.0
+    },
+    "xlam_test": {
+      "n": 5,
+      "parse_ok": 0.6,
+      "exact_match": 0.0,
+      "name_match": 0.4,
+      "invalid_call": 0.0
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import json
 import re
 from collections import defaultdict
+from pathlib import Path
+import random
 
 def parse_answer(text: str):
     # returns the list of calls, [] for "no tool fits", or None if the answer isn't valid
@@ -158,3 +160,55 @@ def score_bfcl(calls, ground_truth) -> dict:
 
     return {"parse_ok": True, "correct": True, "error": None}
 ####
+def get_numerical_score(name: str, val) -> float | None:
+    # 1.0 / 0.0 for a score, None when the value doesn't apply and must be skipped
+    if name == "error":
+        return None                  # bfcl's failure reason: counted separately, not a score
+    if val is None:
+        return None                  # e.g. invalid_call when nothing parsed: not applicable
+    return 1.0 if val else 0.0
+
+def get_ci(result_dir: str, test_name: str, categories: list[str]|None):
+    # given a test name (BFCL, when2call or xLAM for instance)
+    if not Path(result_dir).exists():
+        raise FileNotFoundError(f"Path {result_dir} does not exist, no CI can be computed.")
+
+    with open(Path(result_dir) / "items.jsonl") as f:
+        lines = [json.loads(line) for line in f if line.strip()]
+
+    scores= [line["scores"] for line in lines if (line["test"]==test_name and (categories is None or line["category"] in categories))]
+    # all scores for this test
+
+    score_values = defaultdict(list)
+
+    for test_score in scores:
+        for item, val in test_score.items():
+            num = get_numerical_score(item, val)
+            if num is not None:
+                score_values[item].append(num)
+
+    # now we have a dict whose values are this test's socre items with 1s and 0s instead of booleans as lists
+    # we can freely resample from these lists
+
+    # for refrence, the test items for each category are:
+    # xLAM held-out: 
+    # parse_ok (bool), invalid_clal (bool|None), name_match (bool), exact_match(bool)
+    # BFCL : 
+    # parse_ok (bool), correct (bool), error (None|str)
+    # when2call:
+    # parse_ok (bool), called (book)
+
+
+    ci_test_scores = {item:bootstrap_ci(values) for item,values in score_values.items()}
+    return ci_test_scores
+
+
+def bootstrap_ci(values: list[float], n_resamples: int = 1000, seed: int = 0) -> tuple[float, float]:
+    # 95% interval of the mean, by resampling items with replacement
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(n_resamples))
+    return means[int(0.025 * n_resamples)], means[int(0.975 * n_resamples)]
+
+    
+
