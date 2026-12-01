@@ -168,7 +168,7 @@ def get_numerical_score(name: str, val) -> float | None:
         return None                  # e.g. invalid_call when nothing parsed: not applicable
     return 1.0 if val else 0.0
 
-def get_ci(result_dir: str, test_name: str, categories: list[str]|None):
+def get_ci(result_dir: str, test_name: str, categories: list[str]|None=None):
     # given a test name (BFCL, when2call or xLAM for instance)
     if not Path(result_dir).exists():
         raise FileNotFoundError(f"Path {result_dir} does not exist, no CI can be computed.")
@@ -178,6 +178,8 @@ def get_ci(result_dir: str, test_name: str, categories: list[str]|None):
 
     scores= [line["scores"] for line in lines if (line["test"]==test_name and (categories is None or line["category"] in categories))]
     # all scores for this test
+    if not scores:
+        raise ValueError(f"No items for test {test_name!r}, categories {categories} in {result_dir}")
 
     score_values = defaultdict(list)
 
@@ -202,13 +204,36 @@ def get_ci(result_dir: str, test_name: str, categories: list[str]|None):
     ci_test_scores = {item:bootstrap_ci(values) for item,values in score_values.items()}
     return ci_test_scores
 
+def paired_ci(dir_a: str, dir_b: str, test_name: str, score: str, categories: list[str] | None = None) -> dict:
+    # difference a - b on the same items, matched by id, with its 95% bootstrap interval
+    def by_id(result_dir):
+        with open(Path(result_dir) / "items.jsonl") as f:
+            lines = [json.loads(line) for line in f if line.strip()]
+        values = {}
+        for line in lines:
+            if line["test"] == test_name and (categories is None or line["category"] in categories):
+                num = get_numerical_score(score, line["scores"][score])
+                if num is not None:
+                    values[line["id"]] = num
+        return values
+    a, b = by_id(dir_a), by_id(dir_b)
+    ids = sorted(a.keys() & b.keys())
+    if not ids:
+        raise ValueError(f"No common items for {test_name} / {score} in {dir_a} and {dir_b}")
+    diffs = [a[i] - b[i] for i in ids]
+    return {"diff": sum(diffs) / len(diffs), "ci95": bootstrap_ci(diffs), "n": len(ids)}
+
 
 def bootstrap_ci(values: list[float], n_resamples: int = 1000, seed: int = 0) -> tuple[float, float]:
     # 95% interval of the mean, by resampling items with replacement
     rng = random.Random(seed)
     n = len(values)
     means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(n_resamples))
-    return means[int(0.025 * n_resamples)], means[int(0.975 * n_resamples)]
+    return {
+        "mean": sum(values)/n,
+        "ci95": (means[int(0.025 * n_resamples)], means[int(0.975 * n_resamples)]),
+        "n": n,
+    }
 
     
 

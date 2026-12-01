@@ -1,3 +1,5 @@
 artifacts/
 .venv/
 .DS_Store
+__pycache__/
+eval/*_limit*/
