@@ -15,7 +15,8 @@ MODELS="${MODELS:-b0 ref}"
 BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
 TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
-QUERY="${QUERY:-num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true}"
+# inet_down in Mbit/s: setup downloads 4-5 GB (torch + cuda libraries), about 1 min at 1 Gbit/s
+QUERY="${QUERY:-num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000}"
 GPU_NAMES="A100|PRO 6000"     # only these gpus are kept from the search
 OFFER="${OFFER:-}"            # set it to rent a specific offer id, skips the search
 IMAGE="${IMAGE:-nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04}"  # torch brings its own cuda libraries, the image only needs the driver
@@ -24,6 +25,8 @@ KEY="${KEY:-$HOME/.ssh/id_ed25519}"
 REMOTE_DIR="/root/tool-calling-post-training"
 FAILSAFE_MIN="${FAILSAFE_MIN:-150}"
 BOOT_TIMEOUT_MIN=15
+SYNC_TIMEOUT_MIN=15  # uv sync longer than this = slow host: give up (then destroy)
+SETUP_LOG="/root/setup.out"  # outside the repo: it starts before the clone
 POLL_S="${POLL_S:-120}"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ####
@@ -53,6 +56,9 @@ sync_back() {
     src="root@$(get host):$REMOTE_DIR"
     mkdir -p "$LOCAL_DIR/eval" "$LOCAL_DIR/$(get out)"
     rsync -az -e "$rsh" "$src/$(get out)/" "$LOCAL_DIR/$(get out)/" || ok=1
+    if remote "test -f $SETUP_LOG" 2>/dev/null; then
+        rsync -az -e "$rsh" "root@$(get host):$SETUP_LOG" "$LOCAL_DIR/$(get out)/setup.out" || ok=1
+    fi
     for m in $MODELS; do
         # only once the eval wrote metrics.json: a half-written folder would look like a result
         remote "test -f $REMOTE_DIR/eval/$m/metrics.json" 2>/dev/null || continue
@@ -167,7 +173,8 @@ url="$(vastai ssh-url "$(get id)" 2>/dev/null)"  # ssh://root@HOST:PORT
 url="${url#ssh://}"; url="${url#root@}"
 echo "${url%:*}" > "$STATE/host"
 echo "${url##*:}" > "$STATE/port"
-say "to watch: ssh -i $KEY -p $(get port) root@$(get host) then tmux attach -t eval"
+say "to watch: ssh -i $KEY -p $(get port) root@$(get host)"
+say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
 until remote true 2>/dev/null; do
     [ "$(minutes)" -ge $BOOT_TIMEOUT_MIN ] && { say "ssh not reachable after $BOOT_TIMEOUT_MIN min"; exit 1; }
     sleep 10 & wait $!
@@ -182,21 +189,29 @@ printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && 
 #### SET UP THE INSTANCE: tools, clone, packages, gpu check; stops at the first error (then finish destroys)
 say "setting up"
 OUT="$(get out)"
-{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT; cat <<'SETUP'; } | remote bash -s
+{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT SETUP_LOG SYNC_TIMEOUT_MIN; cat <<'SETUP'; } | remote bash -s
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
+exec > >(tee -a "$SETUP_LOG") 2>&1  # shown on the mac and written on the instance
+step() { echo "[$(date +%H:%M:%S)] $*"; }
 
 # tools the image may lack: git to clone, rsync to sync back, tmux to survive ssh drops, curl for uv
 missing=""
 for tool in git rsync tmux curl; do command -v $tool >/dev/null || missing="$missing $tool"; done
-[ -z "$missing" ] || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $missing ca-certificates >/dev/null; }
-command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+if [ -n "$missing" ]; then
+    step "installing$missing"
+    apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q $missing ca-certificates
+fi
+command -v uv >/dev/null || { step "installing uv"; curl -LsSf https://astral.sh/uv/install.sh | sh; }
 
-git clone -q --branch "$BRANCH" "$REPO_URL" "$REMOTE_DIR"
+step "cloning $REPO_URL ($BRANCH)"
+git clone --branch "$BRANCH" "$REPO_URL" "$REMOTE_DIR"
 cd "$REMOTE_DIR"
 mkdir -p "$OUT"
 git rev-parse HEAD > "$OUT/commit.txt"
-uv sync --locked -q
+step "uv sync: python + packages, 4-5 GB"
+timeout "${SYNC_TIMEOUT_MIN}m" uv sync --locked || { step "uv sync failed or took over $SYNC_TIMEOUT_MIN min"; exit 1; }
+step "checking the gpu"
 uv run python -c "import torch; assert torch.cuda.is_available(), 'no cuda'; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))" | tee "$OUT/gpu.txt"
 nvidia-smi >> "$OUT/gpu.txt"
 SETUP

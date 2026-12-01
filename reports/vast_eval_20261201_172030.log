@@ -1,0 +1,19 @@
+[17:20:31] huggingface user: jord534
+[17:20:33] searching: num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true, gpu name ~ A100|PRO 6000
+  36994171  A100 SXM4  80 GB  $1.078/h
+  44032567  A100 SXM4  80 GB  $1.100/h
+  62267537  RTX PRO 6000 WS  96 GB  $1.139/h
+  58971850  RTX PRO 6000 WS  96 GB  $1.157/h
+  60992150  A100 SXM4  80 GB  $1.247/h
+[17:20:37] instance 63537210 created from offer 36994171, failsafe at 19:50
+[17:20:38] status: None
+[17:20:54] status: loading
+[17:21:11] status: loading
+[17:21:27] status: loading
+[17:21:43] status: loading
+[17:22:00] to watch: ssh -i /Users/jordanbonil/.ssh/id_ed25519 -p 18122 root@118.163.199.123 then tmux attach -t eval
+[17:22:09] setting up
+downloading uv 0.13.10 x86_64-unknown-linux-gnu
+[17:32:12] syncing to the mac
+[17:32:40] instance 63537210 destroyed
+[17:32:40] log: /Users/jordanbonil/Documents/source/tool-calling-post-training/reports/vast_eval_20261201_172030.log
