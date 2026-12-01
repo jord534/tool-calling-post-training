@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+# rents 1 gpu with >= 80 GB on vast.ai (the cheapest a100 or rtx pro 6000), prepares the data, evaluates b0 then ref,
+# syncs the results to the mac, destroys the instance
+# any error (setup, data, eval, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
+# usage, from the repo root on the mac: scripts/vast_eval.sh
+# before: HF_TOKEN exported, configs pushed to origin/BRANCH (the instance clones it)
+set -uo pipefail
+
+#### SETTINGS
+REPO_URL="https://github.com/jord534/tool-calling-post-training.git"
+BRANCH="${BRANCH:-main}"
+DATA_CONFIG="configs/data/xlam.yaml"
+BENCH_CONFIG="configs/eval/benchmarks.yaml"
+MODELS="${MODELS:-b0 ref}"
+BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
+TOKEN_BUDGET="${TOKEN_BUDGET:-}"  # set = batch by tokens instead (replaces BATCH_SIZE); keep the same value for every model you compare
+# torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
+QUERY="${QUERY:-num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true}"
+GPU_NAMES="A100|PRO 6000"     # only these gpus are kept from the search
+OFFER="${OFFER:-}"            # set it to rent a specific offer id, skips the search
+IMAGE="${IMAGE:-nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04}"  # torch brings its own cuda libraries, the image only needs the driver
+DISK=60
+KEY="${KEY:-$HOME/.ssh/id_ed25519}"
+REMOTE_DIR="/root/tool-calling-post-training"
+FAILSAFE_MIN="${FAILSAFE_MIN:-150}"
+BOOT_TIMEOUT_MIN=15
+POLL_S="${POLL_S:-120}"
+LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+####
+
+#### LOGGING
+mkdir -p "$LOCAL_DIR/reports"
+LOG="$LOCAL_DIR/reports/vast_eval_$(date +%Y%m%d_%H%M%S).log"
+exec > >(tee -a "$LOG") 2>&1
+say() { echo "[$(date +%H:%M:%S)] $*"; }
+####
+
+#### STATE in files, so the failsafe (a separate process) sees what the main script learns later
+STATE="$(mktemp -d)"
+MAIN_PID=$$
+SSH_OPTS="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$STATE/known_hosts -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o LogLevel=ERROR"
+get() { cat "$STATE/$1" 2>/dev/null; }
+json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+remote() { ssh $SSH_OPTS -p "$(get port)" "root@$(get host)" "$@"; }
+# values for a remote script, as VAR='value' lines: no word splitting over ssh
+remote_vars() { for v in "$@"; do printf '%s=%q\n' "$v" "${!v}"; done; }
+####
+
+#### SYNC: eval results and this instance's report folder (logs, gpu, commit); nothing else
+sync_back() {
+    local rsh src ok=0 m
+    rsh="ssh $SSH_OPTS -p $(get port)"
+    src="root@$(get host):$REMOTE_DIR"
+    mkdir -p "$LOCAL_DIR/eval" "$LOCAL_DIR/$(get out)"
+    rsync -az -e "$rsh" "$src/$(get out)/" "$LOCAL_DIR/$(get out)/" || ok=1
+    for m in $MODELS; do
+        # only once the eval wrote metrics.json: a half-written folder would look like a result
+        remote "test -f $REMOTE_DIR/eval/$m/metrics.json" 2>/dev/null || continue
+        rsync -az -e "$rsh" "$src/eval/$m/" "$LOCAL_DIR/eval/$m/" || ok=1
+    done
+    return $ok
+}
+####
+
+#### DESTROY, checked until the instance is gone
+destroy() {
+    local id ids
+    id="$(get id)"
+    [ -n "$id" ] || return 0
+    for try in 1 2 3 4 5 6; do
+        vastai destroy instance "$id" -y >/dev/null 2>&1
+        sleep 5
+        ids="$(vastai show instances --raw 2>/dev/null | json "' '.join(str(i['id']) for i in d) or 'none'" 2>/dev/null)"
+        if [ -n "$ids" ] && ! echo " $ids " | grep -q " $id "; then
+            say "instance $id destroyed"
+            return 0
+        fi
+        say "instance $id still listed, retry $try"
+    done
+    say "!!! COULD NOT DESTROY INSTANCE $id: destroy it on cloud.vast.ai NOW"
+    return 1
+}
+####
+
+#### FINISH: sync then destroy, runs once (mkdir is atomic: the first caller gets the lock)
+finish() {
+    mkdir "$STATE/lock" 2>/dev/null || return 1
+    if [ -n "$(get host)" ]; then
+        say "syncing to the mac"
+        for try in 1 2 3; do
+            sync_back && break
+            say "sync failed, retry $try"
+            sleep 10
+        done
+    fi
+    destroy
+    say "log: $LOG"
+    return 0
+}
+stop_failsafe() { kill "$(get failsafe)" 2>/dev/null; }
+trap 'finish; stop_failsafe; exit 130' INT TERM
+trap 'finish; stop_failsafe' EXIT
+####
+
+#### CHECKS ON THE MAC, before paying for anything
+[ -f "$KEY" ] || { say "ssh key $KEY not found"; exit 1; }
+[ -n "${HF_TOKEN:-}" ] || { say "HF_TOKEN is not set: export HF_TOKEN=hf_..."; exit 1; }
+user="$(curl -s -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/whoami-v2 | json "d.get('name') or ''" 2>/dev/null)"
+[ -n "$user" ] || { say "HF_TOKEN is rejected by huggingface"; exit 1; }
+say "huggingface user: $user"
+git -C "$LOCAL_DIR" fetch -q origin "$BRANCH" || { say "cannot fetch origin/$BRANCH"; exit 1; }
+for f in $DATA_CONFIG $BENCH_CONFIG configs/eval/models.yaml scripts/prepare_xlam.py scripts/fetch.py scripts/eval_model.py; do
+    git -C "$LOCAL_DIR" cat-file -e "origin/$BRANCH:$f" 2>/dev/null || { say "$f is not pushed to origin/$BRANCH"; exit 1; }
+done
+# the cache folder named in benchmarks.yaml must be the one prepare_xlam builds; the mac's copy proves the name
+CACHE="$(sed -n 's/^xlam_cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$BENCH_CONFIG")"
+[ -f "$LOCAL_DIR/$CACHE/manifest.json" ] || { say "$CACHE/manifest.json not found on the mac: run prepare_xlam.py locally once, or fix xlam_cache"; exit 1; }
+for m in $MODELS; do
+    [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
+done
+caffeinate -i -w $MAIN_PID &  # mac stays awake while this runs (plugged in, lid open)
+####
+
+#### RENT: OFFER if set, else the 5 cheapest matching offers in turn (an offer can be taken in the meantime)
+if [ -z "$OFFER" ]; then
+    say "searching: $QUERY, gpu name ~ $GPU_NAMES"
+    offers="$(vastai search offers "$QUERY" -o 'dph_total' --storage $DISK --raw 2>/dev/null)"
+    keep="[o for o in d if __import__('re').search('$GPU_NAMES', o['gpu_name'])][:5]"
+    OFFER="$(echo "$offers" | json "' '.join(str(o['id']) for o in $keep)")"
+    [ -n "$OFFER" ] || { say "no offer matches"; exit 1; }
+    echo "$offers" | json "'\n'.join(f\"  {o['id']}  {o['gpu_name']}  {o['gpu_ram']/1024:.0f} GB  \${o['dph_total']:.3f}/h\" for o in $keep)"
+fi
+for offer in $OFFER; do
+    out="$(vastai create instance "$offer" --image "$IMAGE" --disk $DISK --ssh --direct --raw 2>&1)"
+    id="$(echo "$out" | json "d.get('new_contract') or ''" 2>/dev/null)"
+    if [ -n "$id" ]; then echo "$id" > "$STATE/id"; echo "reports/vast_eval_$id" > "$STATE/out"; break; fi
+    say "offer $offer failed: $out"
+done
+[ -n "$(get id)" ] || { say "could not rent"; exit 1; }
+START=$(date +%s)
+minutes() { echo $(( ($(date +%s) - START) / 60 )); }
+say "instance $(get id) created from offer $offer, failsafe at $(date -r $((START + FAILSAFE_MIN * 60)) +%H:%M)"
+####
+
+#### FAILSAFE: separate process, at FAILSAFE_MIN -> sync + destroy, then stops the main script
+(
+    trap - INT EXIT
+    trap 'kill $nap 2>/dev/null; exit 0' TERM  # the main script kills it when it finishes first
+    sleep $((FAILSAFE_MIN * 60)) >/dev/null 2>&1 &
+    nap=$!
+    wait $nap
+    say "!!! FAILSAFE at $FAILSAFE_MIN min: sync + destroy"
+    finish && kill -TERM $MAIN_PID
+) &
+echo $! > "$STATE/failsafe"
+####
+
+#### WAIT FOR THE INSTANCE, THEN SSH
+while :; do
+    status="$(vastai show instance "$(get id)" --raw 2>/dev/null | json "d.get('actual_status')" 2>/dev/null)"
+    [ "$status" = running ] && break
+    [ "$(minutes)" -ge $BOOT_TIMEOUT_MIN ] && { say "not running after $BOOT_TIMEOUT_MIN min ($status)"; exit 1; }
+    say "status: ${status:-starting}"
+    sleep 15 & wait $!
+done
+url="$(vastai ssh-url "$(get id)" 2>/dev/null)"  # ssh://root@HOST:PORT
+url="${url#ssh://}"; url="${url#root@}"
+echo "${url%:*}" > "$STATE/host"
+echo "${url##*:}" > "$STATE/port"
+say "to watch: ssh -i $KEY -p $(get port) root@$(get host) then tmux attach -t eval"
+until remote true 2>/dev/null; do
+    [ "$(minutes)" -ge $BOOT_TIMEOUT_MIN ] && { say "ssh not reachable after $BOOT_TIMEOUT_MIN min"; exit 1; }
+    sleep 10 & wait $!
+done
+####
+
+#### HF TOKEN: through ssh stdin into the file huggingface_hub reads, never on a command line
+printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && cat > ~/.cache/huggingface/token' \
+    || { say "could not write the hf token"; exit 1; }
+####
+
+#### SET UP THE INSTANCE: tools, clone, packages, gpu check; stops at the first error (then finish destroys)
+say "setting up"
+OUT="$(get out)"
+{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT; cat <<'SETUP'; } | remote bash -s
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+
+# tools the image may lack: git to clone, rsync to sync back, tmux to survive ssh drops, curl for uv
+missing=""
+for tool in git rsync tmux curl; do command -v $tool >/dev/null || missing="$missing $tool"; done
+[ -z "$missing" ] || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $missing ca-certificates >/dev/null; }
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+
+git clone -q --branch "$BRANCH" "$REPO_URL" "$REMOTE_DIR"
+cd "$REMOTE_DIR"
+mkdir -p "$OUT"
+git rev-parse HEAD > "$OUT/commit.txt"
+uv sync --locked -q
+uv run python -c "import torch; assert torch.cuda.is_available(), 'no cuda'; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))" | tee "$OUT/gpu.txt"
+nvidia-smi >> "$OUT/gpu.txt"
+SETUP
+[ $? -eq 0 ] || { say "setup failed"; exit 1; }
+say "setup done at +$(minutes) min: $(remote "head -1 $REMOTE_DIR/$OUT/gpu.txt" 2>/dev/null)"
+####
+
+#### RUN in tmux (survives ssh drops): data, benchmarks, then each model; stops at the first error
+# STAGE = what runs now, FAILED = what broke, DONE = all finished
+{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET; cat <<'LAUNCH'; } | remote bash -s
+set -euo pipefail
+cd "$REMOTE_DIR"
+declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET > "$OUT/env.sh"
+cat > "$OUT/run.sh" <<'RUN'
+source "$(dirname "$0")/env.sh"
+export PATH="$HOME/.local/bin:$PATH"
+cd "$REMOTE_DIR"
+step() {
+    local name=$1; shift
+    echo "$name" > "$OUT/STAGE"
+    "$@" > "$OUT/$name.out" 2>&1 || { echo "$name exit $?" > "$OUT/FAILED"; exit 1; }
+}
+step prepare uv run python scripts/prepare_xlam.py "$DATA_CONFIG"
+step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
+[ -f "$CACHE/manifest.json" ] || { echo "prepare built something else than $CACHE" > "$OUT/FAILED"; exit 1; }
+for m in $MODELS; do
+    step "eval_$m" uv run python scripts/eval_model.py --model "$m" ${BATCH_SIZE:+--batch-size "$BATCH_SIZE"} ${TOKEN_BUDGET:+--token-budget "$TOKEN_BUDGET"}
+done
+touch "$OUT/DONE"
+RUN
+tmux new -d -s eval "bash $OUT/run.sh"
+LAUNCH
+[ $? -eq 0 ] || { say "launch failed"; exit 1; }
+say "running: data, benchmarks, then $MODELS"
+####
+
+#### WATCH: stop when DONE or FAILED, or when ssh fails 5 polls in a row
+fails=0
+result=""
+while :; do
+    sleep "$POLL_S" & wait $!
+    if flag="$(remote "cd $REMOTE_DIR/$OUT && { test -f DONE && echo done; } || { test -f FAILED && echo failed; } || { tmux has-session -t eval 2>/dev/null && echo running; } || echo died" 2>/dev/null)"; then
+        fails=0
+        case "$flag" in
+            done)   say "all done"; result=ok; break ;;
+            failed) say "!!! failed: $(remote "cat $REMOTE_DIR/$OUT/FAILED" 2>/dev/null)"; break ;;
+            died)   say "!!! the run stopped without DONE or FAILED"; break ;;
+        esac
+        stage="$(remote "cat $REMOTE_DIR/$OUT/STAGE" 2>/dev/null)"
+        # tqdm rewrites its line with \r: keep the last version
+        last="$(remote "tail -c 400 $REMOTE_DIR/$OUT/$stage.out 2>/dev/null | tr '\r' '\n' | grep -v '^\s*$' | tail -1" 2>/dev/null)"
+        say "+$(minutes) min | $stage | ${last:0:160}"
+    else
+        fails=$((fails + 1))
+        say "ssh failed ($fails/5)"
+        [ $fails -ge 5 ] && { say "instance unreachable"; break; }
+    fi
+done
+####
+
+#### END
+[ "$result" = ok ] || remote "tail -n 30 $REMOTE_DIR/$OUT/\$(cat $REMOTE_DIR/$OUT/STAGE).out" 2>/dev/null
+finish
+stop_failsafe
+say "done in $(minutes) min, results in eval/ and $OUT/"
+[ "$result" = ok ]
+####
