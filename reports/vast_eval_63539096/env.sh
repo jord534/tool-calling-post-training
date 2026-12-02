@@ -1,0 +1,8 @@
+declare -- REMOTE_DIR="/root/tool-calling-post-training"
+declare -- OUT="reports/vast_eval_63539096"
+declare -- DATA_CONFIG="configs/data/xlam.yaml"
+declare -- BENCH_CONFIG="configs/eval/benchmarks.yaml"
+declare -- CACHE="artifacts/data/xlam-function-calling-60k_7c80e6bf"
+declare -- MODELS="b0 ref"
+declare -- BATCH_SIZE=""
+declare -- TOKEN_BUDGET="auto"

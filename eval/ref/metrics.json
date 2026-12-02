@@ -1,0 +1,65 @@
+{
+  "model": {
+    "name": "ref",
+    "path": "Salesforce/xLAM-1b-fc-r",
+    "revision": "20e8e2d0d15a9a26b179ec5bba0c51521a4664a4"
+  },
+  "mode": "test",
+  "limit": null,
+  "system_message": "\n",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 256,
+    "batch_size": 16,
+    "token_budget": 236544
+  },
+  "benchmarks": {
+    "bfcl_commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "when2call_commit": "ecc8d42388e91ab37e7e737d48e16e8ecea3d1dc",
+    "xlam_cache": "artifacts/data/xlam-function-calling-60k_7c80e6bf"
+  },
+  "device": "cuda",
+  "created_at": "2026-12-01T17:09:22.355790+00:00",
+  "results": {
+    "bfcl": {
+      "irrelevance": {
+        "n": 240,
+        "accuracy": 0.6916666666666667,
+        "parse_ok": 0.30833333333333335
+      },
+      "multiple": {
+        "n": 200,
+        "accuracy": 0.87,
+        "parse_ok": 0.97
+      },
+      "parallel": {
+        "n": 200,
+        "accuracy": 0.76,
+        "parse_ok": 0.985
+      },
+      "parallel_multiple": {
+        "n": 200,
+        "accuracy": 0.765,
+        "parse_ok": 0.98
+      },
+      "simple_python": {
+        "n": 400,
+        "accuracy": 0.8975,
+        "parse_ok": 0.99
+      }
+    },
+    "when2call": {
+      "n": 3652,
+      "over_calling": 0.5702163767501061,
+      "call_rate_on_tool_call_items": 0.8972972972972973,
+      "parse_ok": 0.6861993428258488
+    },
+    "xlam_test": {
+      "n": 2000,
+      "parse_ok": 0.965,
+      "exact_match": 0.7435,
+      "name_match": 0.948,
+      "invalid_call": 0.0015544041450777201
+    }
+  }
+}

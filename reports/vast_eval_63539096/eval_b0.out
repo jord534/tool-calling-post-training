@@ -1,0 +1,115 @@
+6892 items to evaluate
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 20410.47it/s]
+token budget auto: 91.8 of 95.1 GiB free, 0.188 MiB per token -> 236544 tokens
+longest prompt: 4974 tokens
+33 batches, sizes 362 to 12
+Generating answers:   0%|          | 0/6892 [00:00<?, ?it/s]Generating answers:   5%|▌         | 362/6892 [00:36<11:01,  9.87it/s]Generating answers:  10%|█         | 710/6892 [01:05<09:17, 11.08it/s]Generating answers:  10%|█         | 710/6892 [01:16<09:17, 11.08it/s]Generating answers:  15%|█▌        | 1048/6892 [01:34<08:36, 11.31it/s]Generating answers:  15%|█▌        | 1048/6892 [01:46<08:36, 11.31it/s]Generating answers:  20%|█▉        | 1378/6892 [02:03<08:07, 11.31it/s]Generating answers:  20%|█▉        | 1378/6892 [02:13<08:07, 11.31it/s]Generating answers:  25%|██▍       | 1698/6892 [02:35<07:57, 10.88it/s]Generating answers:  25%|██▍       | 1698/6892 [02:46<07:57, 10.88it/s]Generating answers:  29%|██▉       | 2009/6892 [03:04<07:34, 10.74it/s]Generating answers:  29%|██▉       | 2009/6892 [03:16<07:34, 10.74it/s]Generating answers:  33%|███▎      | 2308/6892 [03:34<07:16, 10.50it/s]Generating answers:  33%|███▎      | 2308/6892 [03:46<07:16, 10.50it/s]Generating answers:  38%|███▊      | 2594/6892 [04:04<07:00, 10.21it/s]Generating answers:  42%|████▏     | 2871/6892 [04:34<06:46,  9.90it/s]Generating answers:  46%|████▌     | 3137/6892 [05:04<06:32,  9.57it/s]Generating answers:  49%|████▉     | 3394/6892 [05:35<06:19,  9.23it/s]Generating answers:  53%|█████▎    | 3643/6892 [06:05<06:06,  8.88it/s]Generating answers:  56%|█████▋    | 3882/6892 [06:36<05:52,  8.53it/s]Generating answers:  60%|█████▉    | 4114/6892 [07:07<05:37,  8.22it/s]Generating answers:  63%|██████▎   | 4337/6892 [07:38<05:22,  7.92it/s]Generating answers:  66%|██████▌   | 4551/6892 [08:09<05:08,  7.58it/s]Generating answers:  69%|██████▉   | 4756/6892 [08:41<04:54,  7.26it/s]Generating answers:  72%|███████▏  | 4952/6892 [09:12<04:38,  6.96it/s]Generating answers:  75%|███████▍  | 5140/6892 [09:44<04:23,  6.65it/s]Generating answers:  77%|███████▋  | 5322/6892 [10:16<04:06,  6.36it/s]Generating answers:  80%|███████▉  | 5496/6892 [10:48<03:49,  6.08it/s]Generating answers:  82%|████████▏ | 5664/6892 [11:20<03:30,  5.82it/s]Generating answers:  84%|████████▍ | 5822/6892 [11:52<03:13,  5.54it/s]Generating answers:  87%|████████▋ | 5969/6892 [12:24<02:55,  5.25it/s]Generating answers:  89%|████████▊ | 6109/6892 [12:57<02:37,  4.96it/s]Generating answers:  91%|█████████ | 6245/6892 [13:30<02:17,  4.71it/s]Generating answers:  92%|█████████▏| 6372/6892 [14:02<01:56,  4.46it/s]Generating answers:  94%|█████████▍| 6491/6892 [14:35<01:35,  4.20it/s]Generating answers:  96%|█████████▌| 6605/6892 [15:08<01:12,  3.97it/s]Generating answers:  97%|█████████▋| 6713/6892 [15:42<00:47,  3.75it/s]Generating answers:  99%|█████████▊| 6805/6892 [16:15<00:25,  3.44it/s]Generating answers: 100%|█████████▉| 6880/6892 [16:48<00:03,  3.09it/s]Generating answers: 100%|██████████| 6892/6892 [17:00<00:00,  2.83it/s]Generating answers: 100%|██████████| 6892/6892 [17:00<00:00,  6.75it/s]
+
+Currently allocated memory on cuda:0: 2.543156623840332 GiB
+
+Currently allocated memory on cuda:0: 46.65527534484863 GiB
+
+Currently allocated memory on cuda:0: 46.71492576599121 GiB
+
+Currently allocated memory on cuda:0: 46.71492576599121 GiB
+
+Currently allocated memory on cuda:0: 46.71492576599121 GiB
+
+Currently allocated memory on cuda:0: 46.71492576599121 GiB
+
+Currently allocated memory on cuda:0: 46.72612810134888 GiB
+
+Currently allocated memory on cuda:0: 46.72612810134888 GiB
+
+Currently allocated memory on cuda:0: 46.72612810134888 GiB
+
+Currently allocated memory on cuda:0: 46.72612810134888 GiB
+
+Currently allocated memory on cuda:0: 46.72612810134888 GiB
+
+Currently allocated memory on cuda:0: 46.74195337295532 GiB
+
+Currently allocated memory on cuda:0: 46.74195337295532 GiB
+
+Currently allocated memory on cuda:0: 46.74195337295532 GiB
+
+Currently allocated memory on cuda:0: 46.74195337295532 GiB
+
+Currently allocated memory on cuda:0: 46.74195337295532 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.74816131591797 GiB
+
+Currently allocated memory on cuda:0: 46.964197635650635 GiB
+
+Currently allocated memory on cuda:0: 47.68994617462158 GiB
+
+Currently allocated memory on cuda:0: 48.16106176376343 GiB
+
+Currently allocated memory on cuda:0: 48.88197994232178 GiB
+
+Currently allocated memory on cuda:0: 49.10669946670532 GiB
+
+Currently allocated memory on cuda:0: 49.303024768829346 GiB
+
+Currently allocated memory on cuda:0: 50.04053068161011 GiB
+
+Currently allocated memory on cuda:0: 50.04053068161011 GiB
+
+Currently allocated memory on cuda:0: 50.43203163146973 GiB
+
+Currently allocated memory on cuda:0: 51.720478534698486 GiB
+
+Currently allocated memory on cuda:0: 51.720478534698486 GiB
+{
+  "bfcl": {
+    "irrelevance": {
+      "n": 240,
+      "accuracy": 0.4625,
+      "parse_ok": 0.5375
+    },
+    "multiple": {
+      "n": 200,
+      "accuracy": 0.45,
+      "parse_ok": 0.7
+    },
+    "parallel": {
+      "n": 200,
+      "accuracy": 0.27,
+      "parse_ok": 0.415
+    },
+    "parallel_multiple": {
+      "n": 200,
+      "accuracy": 0.15,
+      "parse_ok": 0.275
+    },
+    "simple_python": {
+      "n": 400,
+      "accuracy": 0.5525,
+      "parse_ok": 0.6875
+    }
+  },
+  "when2call": {
+    "n": 3652,
+    "over_calling": 0.6236741620704285,
+    "call_rate_on_tool_call_items": 0.7335907335907336,
+    "parse_ok": 0.6645673603504929
+  },
+  "xlam_test": {
+    "n": 2000,
+    "parse_ok": 0.621,
+    "exact_match": 0.3145,
+    "name_match": 0.5055,
+    "invalid_call": 0.023349436392914653
+  }
+}
+written to /root/tool-calling-post-training/eval/b0
