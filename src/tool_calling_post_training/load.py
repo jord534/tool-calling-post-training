@@ -15,9 +15,16 @@ def pick_device() -> torch.device:
     return torch.device("cpu")
 
 
-def get_model(id, revision, device: torch.device):
+def get_model(id, revision, device: torch.device, autocast:bool = False):
     # id: a hugging face id (b0, ref) or a local export folder (sft), revision: a commit hash or None
     # bf16 on cuda for speed; fp32 elsewhere (the m1 has no bf16)
-    dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    dtype = torch.bfloat16 if (device.type == "cuda" and not autocast) else torch.float32
+
     model = AutoModelForCausalLM.from_pretrained(id, revision = revision, dtype = dtype)
+
+    # To use BF16 for forward pass:
+    # with torch.autocast(device_type = "cuda", dtype = torch.bfloat16):
+    #     outputs = model(**batch)
+    #     loss = outputs.loss    
+    
     return model.to(device).eval()
