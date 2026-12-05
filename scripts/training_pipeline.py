@@ -16,6 +16,12 @@ def train():
     wrapped_model = wrap_model_ddp(model, group["local_rank"])
 
     # data batches
+    
+    # get sampler that distributes samples per GPU
+    # get loader which calls the collate batch function to feed batches (ie rectangular blocks) to the model
+
+    # and organise the "infinite loop" over the batches as we progres through epochs ("batches on tap")
+
 
     
 
