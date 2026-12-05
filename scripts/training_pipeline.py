@@ -5,22 +5,37 @@ from tool_calling_post_training.distributed import (
 )
 
 def train():
-    # load pinned model from yaml file
+    # read config file
+
+    # open/create this run's directory (safely
 
     group = open_group(device)
 
+    # read all parameters from the config file and laod them
+
+    # audit the environment (optional)
+
+    # write manifest for run along environment audit
+
+    # set seed
+
     # instantiate model
     model = get_model(name, revision, device, autocast)
-
-    # wrap model
+    # wrap model / perform fsdp split
     wrapped_model = wrap_model_ddp(model, group["local_rank"])
-
-    # data batches
+    # get optimizer and scheduler
     
-    # get sampler that distributes samples per GPU
-    # get loader which calls the collate batch function to feed batches (ie rectangular blocks) to the model
+    # read and load raw cache
 
-    # and organise the "infinite loop" over the batches as we progres through epochs ("batches on tap")
+    # make the sampler and loader for train and val
+
+    # make batch yiled object ("batches on tap") for traina and val
+    
+    # loop over epochs
+
+    #### loop over data
+    #### log every epoch and every batch etc
+
 
 
     
