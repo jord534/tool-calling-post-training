@@ -7,11 +7,15 @@ from tool_calling_post_training.distributed import (
 def train():
     # load pinned model from yaml file
 
-    # open group
-    group = open
+    group = open_group(device)
 
-
+    # instantiate model
     model = get_model(name, revision, device, autocast)
 
+    # wrap model
+    wrapped_model = wrap_model_ddp(model, group["local_rank"])
 
+    # data batches
+
+    
 
