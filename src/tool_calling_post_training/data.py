@@ -1,10 +1,16 @@
 from torch.nn.utils.rnn import pad_sequence
 import torch
+from datasets import load_from_disk, Dataset
+from pathlib import Path
+import json
+from torch.utils.data import DataLoader, DistributedSampler
+from datasets import Dataset
+from typing import Callable, Tuple
+import itertools
 
 # This will have the collate function
 
 # the loading dataset function
-
 
 def collate_batch(tokenized_data_list: list[dict]):
     # this function reads a list of dicts created by tokenize_row:
@@ -66,3 +72,37 @@ def collate_batch(tokenized_data_list: list[dict]):
         "n_learned": batch_n_learned,
     }
 
+def get_sampler_loader(dataset: Dataset, seed: int, micro_batch_size: int, fn: Callable, rank: int, world_size:int) -> Tuple[DistributedSampler, DataLoader]:
+    sampler = DistributedSampler(dataset, num_replicas=world_size, rank=rank,
+                                 shuffle=True, seed=seed, drop_last=True)
+    loader = DataLoader(dataset, batch_size=micro_batch_size, sampler=sampler,
+                        collate_fn=fn, drop_last=True)
+    return sampler, loader
+
+
+def yield_batch(n_epochs:int, data_loader: DataLoader, data_sampler: DistributedSampler):
+     for epoch in range(n_epochs):
+          data_sampler.set_epoch(epoch)
+          yield from itertools.islice(data_loader)
+          
+
+
+def read_cached_data(cache_path: str) -> tuple[Dataset, Dataset, Dataset]:
+    # this reads what was previously saved
+    ds_path = Path(cache_path)
+
+    train_path = ds_path / "train"
+    val_path = ds_path / "val"
+    test_path = ds_path / "test"
+    if not train_path.exists():
+        raise FileNotFoundError("Train path was not found.")
+    if not val_path.exists():
+        raise FileNotFoundError("Val path was not found.")
+    if not test_path.exists():
+            raise FileNotFoundError("Test path was not found.")
+
+    train_set = load_from_disk(train_path)
+    val_set = load_from_disk(val_path)
+    test_set = load_from_disk(test_path)
+
+    return train_set, val_set, test_set
