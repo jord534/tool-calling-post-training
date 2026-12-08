@@ -136,14 +136,15 @@ def wait_for_all():
 
 
 def get_group_log(log:dict, model: AutoModelForCausalLM, steptimes:list):
+    device = next(model.parameters()).device # a ddp wrapper has no .device
     # should we have DDP we aggregate the loss from all of them to log it
-    log["loss"] = sum_accross_gpus(log["loss"], model.device)
-    log["tokens"] = sum_accross_gpus(log["tokens"], model.device)
+    log["loss"] = sum_accross_gpus(log["loss"], device)
+    log["tokens"] = sum_accross_gpus(log["tokens"], device)
     if log["peak_memory_gb"] is not None:
-        log["peak_memory_gb"] = max_accross_gpus(log["peak_memory_gb"], model.device)
+        log["peak_memory_gb"] = max_accross_gpus(log["peak_memory_gb"], device)
 
     # we need to find the max of all processes step times for the ETA
     steptimes.append(
-        max_accross_gpus(log["step_time_s"], model.device)
+        max_accross_gpus(log["step_time_s"], device)
     )
     return log, steptimes
