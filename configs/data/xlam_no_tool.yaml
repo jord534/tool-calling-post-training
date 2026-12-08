@@ -1,0 +1,28 @@
+dataset:
+  id: Salesforce/xlam-function-calling-60k
+  revision: 26d14ebfe18b1f7b524bd39b404b50af5dc97866
+  split: train
+
+tokenizer:
+  id: deepseek-ai/deepseek-coder-1.3b-instruct
+  revision: e063262dac8366fc1f28a4da0ff3c50ea66259ca
+
+system_prompt: "\n"
+
+max_seq_len: 2048
+
+seed: 1337
+
+selection:
+  sample_size: 60000
+  val_size: 2000
+  test_size: 2000
+
+cache:
+  root: artifacts/data
+  hf_cache: artifacts/hf_cache
+  overwrite: false
+
+# step 3.5: 8,000 extra training rows, a query with another row's tools and the answer []
+no_tool_fits:
+  n_rows: 8000

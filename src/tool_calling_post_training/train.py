@@ -12,6 +12,9 @@ from torch.nn.parallel import DistributedDataParallel
 import time
 from contextlib import nullcontext
 
+from tool_calling_post_training.evaluate import score_calls
+from tool_calling_post_training.tools import convert_to_xlam_tool
+from tool_calling_post_training.generate import render_prompts, generate_answers
 from tool_calling_post_training.distributed import(
     sum_accross_gpus,
     max_accross_gpus,
@@ -201,4 +204,78 @@ def write_log(log: dict, run_dir: Path, rank: int, total_steps: int, steps_per_e
     print(f"step {log['step']}/{total_steps} | epoch {log['epoch']:.2f} | loss {log['loss']:.4f} | "
           f"grad {log['grad_norm']:.2f} | lr {log['lr']:.2e} | learned {log['learned_tokens']}/{log['tokens']} | "
           f"{log['step_time_s']:.2f}s | eta {eta_min:.0f} min")
+####
+
+
+#### VALIDATION (step 3.4) AND CHECKPOINTS
+def unwrap(model):
+    # the model inside the ddp wrapper: generation, saving and plain forward passes use it
+    return model.module if isinstance(model, DistributedDataParallel) else model
+
+
+@torch.no_grad()
+def get_val_loss(model, val_loader, use_autocast: bool) -> float:
+    # loss on the tokenized val split: every gpu takes its shard, then sums are added across gpus
+    module = unwrap(model).eval()
+    device = next(module.parameters()).device
+    loss_sum, n_learned = 0.0, 0
+    for batch in val_loader:
+        labels = batch["labels"].to(device)
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_autocast):
+            logits = module(input_ids=batch["input_ids"].to(device), attention_mask=batch["attention_mask"].to(device)).logits
+        loss_sum += get_loss(logits, labels, 1).item()  # n_learned = 1: the sum, divided below
+        n_learned += batch["n_learned"]
+    loss_sum = sum_accross_gpus(loss_sum, device)
+    n_learned = sum_accross_gpus(n_learned, device)
+    return loss_sum / n_learned
+
+
+@torch.no_grad()
+def get_val_exact_match(model, tokenizer, val_items: list[dict], system_message: str,
+                        max_new_tokens: int, batch_size: int, use_autocast: bool) -> dict:
+    # phase 2's functions on the first rows of raw/val: greedy answers, scored like the xlam test
+    module = unwrap(model)
+    device = next(module.parameters()).device
+    prompts = render_prompts(val_items, tokenizer, system_message)
+    with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_autocast):
+        texts = generate_answers(module, tokenizer, prompts, batch_size, max_new_tokens, show_progress=False)
+    scores = [score_calls(text, item["reference"], convert_to_xlam_tool(item["tools"])) for item, text in zip(val_items, texts)]
+    n = len(scores)
+    return {
+        "val_exact_match": sum(s["exact_match"] for s in scores) / n,
+        "val_name_match": sum(s["name_match"] for s in scores) / n,
+        "val_parse_ok": sum(s["parse_ok"] for s in scores) / n,
+    }
+
+
+def run_validation(model, step: int, val_loader, val_items: list[dict], tokenizer, system_message: str,
+                   val_cfg: dict, use_autocast: bool, rank: int, run_dir: Path):
+    # every gpu: val loss; gpu 0 only: exact match, the others wait at the barrier; then back to training
+    start = time.perf_counter()
+    record = {"step": step, "val_loss": get_val_loss(model, val_loader, use_autocast)}
+    if rank == 0:
+        record.update(get_val_exact_match(model, tokenizer, val_items, system_message,
+                                          val_cfg["max_new_tokens"], val_cfg["batch_size"], use_autocast))
+    wait_for_all()
+    unwrap(model).train()
+    record["val_time_s"] = time.perf_counter() - start
+    if rank == 0:
+        with open(run_dir / "val.jsonl", "a") as f:
+            f.write(json.dumps(record) + "\n")
+        print(f"val step {step} | loss {record['val_loss']:.4f} | exact match {record['val_exact_match']:.3f} | "
+              f"parse ok {record['val_parse_ok']:.3f} | {record['val_time_s']:.0f}s")
+    return record
+
+
+def save_checkpoint(model, step: int, rank: int, run_dir: Path):
+    # gpu 0 saves the fp32 weights of the unwrapped model (no "module." prefix); the others wait
+    if rank == 0:
+        ckpt_dir = run_dir / "checkpoints"
+        ckpt_dir.mkdir(exist_ok=True)
+        path = ckpt_dir / f"step_{step}.pt"
+        tmp_path = ckpt_dir / f"step_{step}.pt.tmp"  # written in full, then renamed: never a half-written checkpoint
+        torch.save(unwrap(model).state_dict(), tmp_path)
+        tmp_path.replace(path)
+        print(f"checkpoint saved: {path}")
+    wait_for_all()
 ####

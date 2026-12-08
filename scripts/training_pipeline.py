@@ -5,7 +5,8 @@ from pathlib import Path
 import torch
 import yaml
 
-from tool_calling_post_training.load import get_model, get_tiny_model, get_pad_id, pick_device
+from tool_calling_post_training.load import get_model, get_tiny_model, get_pad_id, get_tokenizer, pick_device
+from tool_calling_post_training.generate import read_system_message, load_xlam
 from tool_calling_post_training.distributed import (
     open_group,
     wrap_model_ddp,
@@ -25,9 +26,12 @@ from tool_calling_post_training.train import (
     start_run,
     get_epoch_counts,
     write_log,
+    run_validation,
+    save_checkpoint,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+VAL_DEFAULTS = {"n_examples": 500, "max_new_tokens": 256, "batch_size": 64}  # the validation exact match of step 3.4
 
 
 #### CONFIG
@@ -94,9 +98,20 @@ def train(config_path: str):
         drop_last=False,
     )
 
-    # make batch yield objector the whole run
+    # make batch yield object ("batches on tap") for the whole run
     n_epochs, steps_per_epoch = get_epoch_counts(len(train_loader), train_cfg["total_steps"], train_cfg["accumulation_steps"])
     batches = yield_batch(n_epochs, train_loader, train_sampler)
+
+    # validation exact match: the tokenizer, the training system message, the first rows of raw/val
+    val_cfg = {**VAL_DEFAULTS, **cfg.get("validation", {})}
+    cache_dir = REPO_ROOT / cfg["data"]["cache"]
+    tokenizer = get_tokenizer(cfg["model"]["model_id"], cfg["model"]["revision"])
+    system_message = read_system_message(cache_dir)
+    val_items = load_xlam(cache_dir, "val")[: val_cfg["n_examples"]]
+
+    # step 0: the untrained model, the start of the validation curves
+    run_validation(model, 0, val_loader, val_items, tokenizer, system_message, val_cfg,
+                   train_cfg["autocast"], group["rank"], run_dir)
 
     step_times = []
     for _ in range(train_cfg["total_steps"]):
@@ -105,8 +120,13 @@ def train(config_path: str):
                             train_cfg["autocast"], group["world_size"])
         log, step_times = get_group_log(log, model, step_times)
         write_log(log, run_dir, group["rank"], train_cfg["total_steps"], steps_per_epoch, step_times)
-        # every eval_every steps, validation loss and exact match
-        # every checkpoint_every steps, save and export
+
+        step = log["step"]
+        if step % train_cfg["eval_every"] == 0 or step == train_cfg["total_steps"]:
+            run_validation(model, step, val_loader, val_items, tokenizer, system_message, val_cfg,
+                           train_cfg["autocast"], group["rank"], run_dir)
+        if step % train_cfg["checkpoint_every"] == 0 or step == train_cfg["total_steps"]:
+            save_checkpoint(model, step, group["rank"], run_dir)
 
     close_group()
     if group["rank"] == 0:

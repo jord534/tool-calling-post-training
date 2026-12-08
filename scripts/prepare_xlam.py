@@ -1,13 +1,14 @@
 import os
+import random
 import shutil
 import tempfile
 import yaml
 from pathlib import Path
-from datasets import load_dataset, Dataset
+from datasets import load_dataset, Dataset, concatenate_datasets
 import hashlib
 import json
 from datetime import datetime, timezone
-from tool_calling_post_training.tools import build_messages, format_answer
+from tool_calling_post_training.tools import build_messages, format_answer, parse_json_field
 from tool_calling_post_training.load import get_tokenizer
 from transformers import AutoTokenizer
 
@@ -50,6 +51,10 @@ def load_pinned_dataset(data_config_path: str):
     dataset = shuffle_and_pick(dataset, seed, sample_size)
 
     train, test, val = make_splits(dataset, test_size, val_size, seed)
+
+    # step 3.5 (optional): extra "no tool fits" rows, training split only
+    if "no_tool_fits" in data_config:
+        train = add_no_tool_rows(train, data_config["no_tool_fits"]["n_rows"], seed)
 
     config_hash = compute_config_hash(data_config)
     data_dirname = f"{set_name.split('/')[-1]}_{config_hash}"
@@ -97,6 +102,32 @@ def make_splits(dataset: Dataset, test_size, val_size, seed):
     val = second["test"]
     return train, test, val
 
+def add_no_tool_rows(train: Dataset, n_rows: int, seed: int) -> Dataset:
+    # n_rows new rows: the query of one training row, the tools of another (the donor), and the answer []
+    # a donor whose tools share a name with the query's own tools is skipped: one of them could still fit
+    if n_rows > len(train):
+        raise ValueError(f"Asking for {n_rows} no-tool rows but the training split only has {len(train)} rows")
+    rng = random.Random(seed)
+    queries, tools = train["query"], train["tools"]  # whole columns once: faster than row by row
+    tool_names = [{tool["name"] for tool in parse_json_field(t)} for t in tools]
+    next_id = max(train["id"]) + 1  # new ids after the real ones
+
+    rows = []
+    for k, q in enumerate(rng.sample(range(len(train)), n_rows)):  # each query used once
+        donor = rng.randrange(len(train))
+        while donor == q or tool_names[donor] & tool_names[q]:
+            donor = rng.randrange(len(train))
+        rows.append({
+            "id": next_id + k,
+            "query": queries[q],
+            "answers": "[]",            # json string, like the real rows: format_answer turns it into {"tool_calls": []}
+            "tools": tools[donor],
+        })
+    extra = Dataset.from_list(rows, features=train.features)
+    print(f"added {len(extra)} no-tool rows to {len(train)} training rows")
+    return concatenate_datasets([train, extra])
+
+
 def write_dataset_manifest(
     output_dir: Path,
     cache_name: str,
@@ -115,6 +146,7 @@ def write_dataset_manifest(
         "tokenizer": data_config["tokenizer"],
         "system_prompt": data_config["system_prompt"],
         "max_seq_len": data_config["max_seq_len"],
+        "no_tool_fits": data_config.get("no_tool_fits"),  # None for the main cache
         "splits": {name: {"path": f"{name}/", **s} for name, s in stats.items()},
     }
 

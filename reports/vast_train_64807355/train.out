@@ -1,0 +1,37 @@
+W1208 18:34:53.700000 1069 torch/distributed/run.py:982] 
+W1208 18:34:53.700000 1069 torch/distributed/run.py:982] *****************************************
+W1208 18:34:53.700000 1069 torch/distributed/run.py:982] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1208 18:34:53.700000 1069 torch/distributed/run.py:982] *****************************************
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:   0%|          | 1/219 [00:00<00:36,  5.98it/s]Loading weights:   0%|          | 1/219 [00:00<00:40,  5.40it/s]Loading weights:  22%|██▏       | 49/219 [00:00<00:00, 208.70it/s]Loading weights:  22%|██▏       | 49/219 [00:00<00:00, 198.61it/s]Loading weights:  35%|███▌      | 77/219 [00:00<00:00, 233.33it/s]Loading weights:  35%|███▌      | 77/219 [00:00<00:00, 226.94it/s]Loading weights:  48%|████▊     | 105/219 [00:00<00:00, 248.71it/s]Loading weights:  48%|████▊     | 105/219 [00:00<00:00, 243.67it/s]Loading weights:  60%|██████    | 132/219 [00:00<00:00, 247.68it/s]Loading weights:  60%|██████    | 132/219 [00:00<00:00, 244.35it/s]Loading weights:  72%|███████▏  | 158/219 [00:00<00:00, 249.29it/s]Loading weights:  72%|███████▏  | 158/219 [00:00<00:00, 248.72it/s]Loading weights:  84%|████████▍ | 184/219 [00:00<00:00, 250.73it/s]Loading weights:  84%|████████▍ | 184/219 [00:00<00:00, 251.57it/s]Loading weights:  96%|█████████▋| 211/219 [00:00<00:00, 252.80it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 237.83it/s]
+Loading weights:  96%|█████████▋| 211/219 [00:00<00:00, 253.33it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 234.52it/s]
+step 1/30 | epoch 0.00 | loss 0.1959 | grad 5.76 | lr 1.67e-06 | learned 4034/47326 | 4.20s | eta 2 min
+step 2/30 | epoch 0.00 | loss 0.1747 | grad 5.34 | lr 3.33e-06 | learned 4294/48269 | 2.79s | eta 2 min
+step 3/30 | epoch 0.00 | loss 0.1659 | grad 4.63 | lr 5.00e-06 | learned 4238/45776 | 2.60s | eta 1 min
+step 4/30 | epoch 0.00 | loss 0.1289 | grad 3.22 | lr 5.00e-06 | learned 4557/51538 | 3.01s | eta 1 min
+step 5/30 | epoch 0.01 | loss 0.1141 | grad 3.40 | lr 4.98e-06 | learned 4144/47245 | 2.70s | eta 1 min
+step 6/30 | epoch 0.01 | loss 0.0740 | grad 1.58 | lr 4.93e-06 | learned 4477/46777 | 2.76s | eta 1 min
+step 7/30 | epoch 0.01 | loss 0.0576 | grad 1.16 | lr 4.85e-06 | learned 4698/51645 | 2.98s | eta 1 min
+step 8/30 | epoch 0.01 | loss 0.0961 | grad 1.28 | lr 4.73e-06 | learned 4450/47541 | 2.96s | eta 1 min
+step 9/30 | epoch 0.01 | loss 0.0588 | grad 2.37 | lr 4.59e-06 | learned 3929/47454 | 2.85s | eta 1 min
+step 10/30 | epoch 0.01 | loss 0.0662 | grad 1.24 | lr 4.42e-06 | learned 4182/46780 | 2.58s | eta 1 min
+step 11/30 | epoch 0.01 | loss 0.0485 | grad 0.92 | lr 4.22e-06 | learned 4555/46005 | 2.54s | eta 1 min
+step 12/30 | epoch 0.01 | loss 0.0654 | grad 1.15 | lr 3.99e-06 | learned 4538/47988 | 2.89s | eta 1 min
+step 13/30 | epoch 0.01 | loss 0.0547 | grad 0.97 | lr 3.75e-06 | learned 4294/47833 | 2.84s | eta 1 min
+step 14/30 | epoch 0.02 | loss 0.0674 | grad 1.16 | lr 3.49e-06 | learned 4044/48065 | 2.72s | eta 1 min
+step 15/30 | epoch 0.02 | loss 0.0286 | grad 0.73 | lr 3.22e-06 | learned 4353/47101 | 2.78s | eta 1 min
+step 16/30 | epoch 0.02 | loss 0.0562 | grad 0.75 | lr 2.93e-06 | learned 4128/46342 | 2.72s | eta 1 min
+step 17/30 | epoch 0.02 | loss 0.1166 | grad 0.96 | lr 2.65e-06 | learned 3783/45113 | 2.62s | eta 1 min
+step 18/30 | epoch 0.02 | loss 0.0654 | grad 0.90 | lr 2.35e-06 | learned 4269/48533 | 2.83s | eta 1 min
+step 19/30 | epoch 0.02 | loss 0.0473 | grad 0.82 | lr 2.07e-06 | learned 4495/48384 | 2.86s | eta 1 min
+step 20/30 | epoch 0.02 | loss 0.0562 | grad 0.84 | lr 1.78e-06 | learned 4486/48778 | 2.98s | eta 0 min
+step 21/30 | epoch 0.02 | loss 0.0365 | grad 0.64 | lr 1.51e-06 | learned 4318/49744 | 3.03s | eta 0 min
+step 22/30 | epoch 0.03 | loss 0.0452 | grad 0.74 | lr 1.25e-06 | learned 4140/47317 | 2.84s | eta 0 min
+step 23/30 | epoch 0.03 | loss 0.0344 | grad 0.67 | lr 1.01e-06 | learned 4237/50768 | 3.02s | eta 0 min
+step 24/30 | epoch 0.03 | loss 0.0575 | grad 0.93 | lr 7.84e-07 | learned 4253/46367 | 2.60s | eta 0 min
+step 25/30 | epoch 0.03 | loss 0.0545 | grad 0.67 | lr 5.85e-07 | learned 3895/44217 | 2.72s | eta 0 min
+step 26/30 | epoch 0.03 | loss 0.0463 | grad 0.70 | lr 4.11e-07 | learned 4026/42878 | 2.29s | eta 0 min
+step 27/30 | epoch 0.03 | loss 0.0479 | grad 0.65 | lr 2.66e-07 | learned 4095/46193 | 2.69s | eta 0 min
+step 28/30 | epoch 0.03 | loss 0.0479 | grad 0.72 | lr 1.51e-07 | learned 4352/45376 | 2.72s | eta 0 min
+step 29/30 | epoch 0.03 | loss 0.0173 | grad 0.48 | lr 6.74e-08 | learned 4252/46292 | 2.64s | eta 0 min
+step 30/30 | epoch 0.03 | loss 0.0237 | grad 0.54 | lr 1.69e-08 | learned 3815/43343 | 2.65s | eta 0 min
+training done: /root/tool-calling-post-training/artifacts/runs/sft_xlam_s0_short

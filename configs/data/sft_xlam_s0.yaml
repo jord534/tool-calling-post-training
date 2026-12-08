@@ -1,0 +1,33 @@
+# main sft run: deepseek-coder-1.3b-instruct on the xlam cache, salesforce's recipe, 2 gpus with ddp
+run_name: sft_xlam_s0
+seed: 0
+
+model:
+  model_id: deepseek-ai/deepseek-coder-1.3b-instruct
+  revision: e063262dac8366fc1f28a4da0ff3c50ea66259ca
+  dtype: float32                  # weights and optimizer in fp32, compute in bf16 (autocast below)
+
+data:
+  cache: artifacts/data/xlam-function-calling-60k_7c80e6bf   # same name as configs/eval/benchmarks.yaml
+
+train:
+  micro_batch_size: 4
+  accumulation_steps: 8           # x 4 x 2 gpus = 64 examples per step
+  lr_schedule: cosine
+  learning_rate: 5.0e-6           # salesforce's value
+  warmup_steps: 100               # ~3% of the run
+  # 55,954 training rows (46 of the 56,000 dropped as longer than max_seq_len)
+  # one epoch = 55,954 / 64 = 874.3 steps: 3,500 steps = 4.003 epochs
+  total_steps: 3500
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  autocast: true
+  activation_checkpointing: false
+  eval_every: 175                 # validation loss + exact match; divides 875
+  checkpoint_every: 875           # one per epoch (each at epoch 1.001, 2.002, 3.003, 4.003)
+  fsdp: false
+
+validation:                       # step 3.4, every eval_every steps and at step 0
+  n_examples: 500                 # exact match on the first 500 rows of raw/val/ (gpu 0 only)
+  max_new_tokens: 256             # as in the tests
+  batch_size: 64

@@ -1,0 +1,33 @@
+# step 3.5: the main recipe on the cache with 8,000 extra "no tool fits" rows (configs/data/xlam_no_tool.yaml)
+run_name: sft_xlam_no_tool_s0
+seed: 0
+
+model:
+  model_id: deepseek-ai/deepseek-coder-1.3b-instruct
+  revision: e063262dac8366fc1f28a4da0ff3c50ea66259ca
+  dtype: float32                  # weights and optimizer in fp32, compute in bf16 (autocast below)
+
+data:
+  cache: artifacts/data/xlam-function-calling-60k_84d29964   # built by prepare_xlam.py from configs/data/xlam_no_tool.yaml
+
+train:
+  micro_batch_size: 4
+  accumulation_steps: 8           # x 4 x 2 gpus = 64 examples per step
+  lr_schedule: cosine
+  learning_rate: 5.0e-6           # salesforce's value
+  warmup_steps: 100               # ~3% of the run
+  # about 55,954 + 8,000 training rows: check splits.train.num_rows in the cache's manifest
+  # one epoch = rows / 64, about 999 steps: 4,000 steps = 4 epochs (redo these 3 numbers if rows / 64 is far from 1,000)
+  total_steps: 4000
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  autocast: true
+  activation_checkpointing: false
+  eval_every: 200                 # validation loss + exact match; divides 1000
+  checkpoint_every: 1000          # one per epoch
+  fsdp: false
+
+validation:                       # step 3.4, every eval_every steps and at step 0
+  n_examples: 500                 # exact match on the first 500 rows of raw/val/ (gpu 0 only)
+  max_new_tokens: 256             # as in the tests
+  batch_size: 64

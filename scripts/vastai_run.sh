@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # rents gpus on vast.ai, prepares the data, then runs one job, syncs the results to the mac, destroys the instance
 #   JOB=eval (default): 1 gpu with >= 80 GB (cheapest a100 or rtx pro 6000), evaluates MODELS -> eval/<model>/
-#   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/ (checkpoints stay on the instance)
+#   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included
 # any error (setup, data, job, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
 # usage, from the repo root on the mac:
 #   scripts/vastai_run.sh
 #   JOB=train CONFIG=configs/train/sft_xlam_s0_short.yaml FAILSAFE_MIN=45 scripts/vastai_run.sh
+#   JOB=train CONFIG=configs/train/sft_xlam_no_tool_s0.yaml DATA_CONFIG=configs/data/xlam_no_tool.yaml FAILSAFE_MIN=270 scripts/vastai_run.sh
 # before: HF_TOKEN exported, configs pushed to origin/BRANCH (the instance clones it)
 set -uo pipefail
 
@@ -13,7 +14,7 @@ set -uo pipefail
 REPO_URL="https://github.com/jord534/tool-calling-post-training.git"
 BRANCH="${BRANCH:-main}"
 JOB="${JOB:-eval}"            # eval or train
-DATA_CONFIG="configs/data/xlam.yaml"
+DATA_CONFIG="${DATA_CONFIG:-configs/data/xlam.yaml}"  # train: the data config that builds CONFIG's cache
 BENCH_CONFIG="configs/eval/benchmarks.yaml"
 MODELS="${MODELS:-b0 ref}"    # eval only
 CONFIG="${CONFIG:-}"          # train only: a yaml from configs/train/
@@ -21,20 +22,21 @@ BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the confi
 TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
 # inet_down in Mbit/s: setup downloads 4-5 GB (torch + cuda libraries), about 1 min at 1 Gbit/s
-COMMON_QUERY="gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000"
+COMMON_QUERY="gpu_ram>=79 cuda_vers>=13.0 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000"
 if [ "$JOB" = train ]; then
     # ddp all-reduces 5.4 GB of fp32 gradients per step: sxm boards link their gpus with nvlink, pcie cards don't
     NUM_GPUS=2
-    QUERY="${QUERY:-num_gpus=2 gpu_name=A100_SXM4 $COMMON_QUERY}"
+    DISK=120  # 4 fp32 checkpoints of 5.4 GB, plus packages, model and data
+    QUERY="${QUERY:-num_gpus=2 gpu_name=A100_SXM4 disk_space>=$DISK $COMMON_QUERY}"
     GPU_NAMES="A100 SXM"
 else
     NUM_GPUS=1
-    QUERY="${QUERY:-num_gpus=1 $COMMON_QUERY}"
+    DISK=60
+    QUERY="${QUERY:-num_gpus=1 disk_space>=$DISK $COMMON_QUERY}"
     GPU_NAMES="A100|PRO 6000"
 fi
 OFFER="${OFFER:-}"            # set it to rent a specific offer id, skips the search
 IMAGE="${IMAGE:-nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04}"  # torch brings its own cuda libraries, the image only needs the driver
-DISK=60
 KEY="${KEY:-$HOME/.ssh/id_ed25519}"
 REMOTE_DIR="/root/tool-calling-post-training"
 FAILSAFE_MIN="${FAILSAFE_MIN:-150}"
@@ -74,10 +76,10 @@ sync_back() {
         rsync -az -e "$rsh" "root@$(get host):$SETUP_LOG" "$LOCAL_DIR/$(get out)/setup.out" || ok=1
     fi
     if [ "$JOB" = train ]; then
-        # the run folder: config, run.json, log.jsonl; checkpoints are too big to bring back
+        # the run folder: config, run.json, log.jsonl, val.jsonl, and the checkpoints (5.4 GB each, finished ones only)
         if remote "test -d $REMOTE_DIR/artifacts/runs/$RUN_NAME" 2>/dev/null; then
             mkdir -p "$LOCAL_DIR/artifacts/runs/$RUN_NAME"
-            rsync -az -e "$rsh" --exclude=checkpoints/ "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
+            rsync -a -e "$rsh" --partial --exclude='*.tmp' "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
         fi
         return $ok
     fi
