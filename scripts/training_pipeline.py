@@ -1,9 +1,16 @@
-from tool_calling_post_training.load import get_model
+import argparse
+from functools import partial
+from pathlib import Path
+
+import torch
+import yaml
+
+from tool_calling_post_training.load import get_model, get_tiny_model, get_pad_id, pick_device
 from tool_calling_post_training.distributed import (
     open_group,
     wrap_model_ddp,
     get_group_log,
-    close_group
+    close_group,
 )
 from tool_calling_post_training.data import (
     read_cached_data,
@@ -11,107 +18,104 @@ from tool_calling_post_training.data import (
     get_sampler_loader,
     yield_batch,
 )
-from tool_calling_post_training.train import(
+from tool_calling_post_training.train import (
     get_optimizer_and_lr_scheduler,
     set_seed,
     training_step,
+    start_run,
+    get_epoch_counts,
+    write_log,
 )
-import torch
 
-def get_wrapped_model(model_name: str, revision: str, device: torch.device, autocast: bool, world_size: int, local_rank: int|None):
-    model = get_model(model_name, revision, device, autocast)
-    # wrap model / perform fsdp split
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+#### CONFIG
+def load_config(path: str) -> dict:
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"Could not find the config file: {path}")
+    with open(path) as f:
+        return yaml.safe_load(f)
+####
+
+
+#### MODEL
+def get_wrapped_model(model_cfg: dict, device: torch.device, autocast: bool, world_size: int, local_rank: int):
+    # tiny: same class and tokenizer, 2 small layers, random weights (the mac test of step 3.1)
+    if model_cfg.get("tiny", False):
+        model = get_tiny_model(model_cfg["model_id"], model_cfg["revision"], device)
+    else:
+        model = get_model(model_cfg["model_id"], model_cfg["revision"], device, autocast)
     if world_size > 1:
-        wrapped_model = wrap_model_ddp(model, local_rank)
-        return wrapped_model
+        return wrap_model_ddp(model, local_rank)
     return model
+####
 
 
-def train():
-    # read config file
+#### TRAIN
+def train(config_path: str):
+    cfg = load_config(config_path)
+    train_cfg = cfg["train"]
 
-    # open/create this run's directory (safely
+    group = open_group(pick_device())  # rank, local_rank, world_size, device
+    run_dir = start_run(cfg, config_path, group["rank"], REPO_ROOT / "artifacts" / "runs")
+    set_seed(cfg["seed"])
 
-    group = open_group(device)
-
-    # read all parameters from the config file and load them
-
-    # audit the environment (optional)
-
-    # write manifest for run along environment audit
-
-    # set seed
-    set_seed(seed)
-
-    # instantiate model
-    model = get_wrapped_model(
-        model_name, 
-        revision, 
-        device, 
-        autocast,
-        world_size, 
-        local_rank
-    )
-
-    # get optimizer and scheduler
-
+    model = get_wrapped_model(cfg["model"], group["device"], train_cfg["autocast"], group["world_size"], group["local_rank"])
     optimizer, scheduler = get_optimizer_and_lr_scheduler(
-        model,
-        lr,
-        weight_decay,
-        warmup_step,
-        total_steps,
-    )
-    
-    # read and load raw cache
-    train_set, val_set = read_cached_data(cache_path)
+        model, train_cfg["learning_rate"], train_cfg["weight_decay"], train_cfg["warmup_steps"], train_cfg["total_steps"])
+
+    # read the tokenized cache (n_examples: only the first rows, for the mac test)
+    train_set, val_set = read_cached_data(REPO_ROOT / cfg["data"]["cache"])
+    if "n_examples" in cfg["data"]:
+        train_set = train_set.select(range(cfg["data"]["n_examples"]))
+
+    # the loader calls collate(batch) with one argument: the pad id is fixed here
+    collate = partial(collate_batch, pad_token=get_pad_id(cfg["model"]["model_id"], cfg["model"]["revision"]))
 
     # make the sampler and loader for train and val
     train_sampler, train_loader = get_sampler_loader(
-        train_set, 
-        seed, 
-        micro_batch_size, 
-        collate_batch, 
-        rank, 
-        world_size
+        train_set,
+        cfg["seed"],
+        train_cfg["micro_batch_size"],
+        collate,
+        group["rank"],
+        group["world_size"],
     )
-
     val_sampler, val_loader = get_sampler_loader(
         val_set,
-        seed,
-        micro_batch_size,
-        collate_batch,
-        rank,
-        world_size,
-        shuffle = False,
+        cfg["seed"],
+        train_cfg["micro_batch_size"],
+        collate,
+        group["rank"],
+        group["world_size"],
+        shuffle=False,
         drop_last=False,
     )
-    
-    # make batch yield object ("batches on tap") for train and val
+
+    # make batch yield objector the whole run
+    n_epochs, steps_per_epoch = get_epoch_counts(len(train_loader), train_cfg["total_steps"], train_cfg["accumulation_steps"])
     batches = yield_batch(n_epochs, train_loader, train_sampler)
 
-    steptimes = []
-    # loop over epochs
-    for step in range(n_steps):
-        # make batch
-        # prepare the micro_batches
-        micro_batches = [next(batches) for _ in range(accumulation_steps)] 
+    step_times = []
+    for _ in range(train_cfg["total_steps"]):
+        micro_batches = [next(batches) for _ in range(train_cfg["accumulation_steps"])]
+        log = training_step(model, micro_batches, optimizer, scheduler, train_cfg["max_grad_norm"],
+                            train_cfg["autocast"], group["world_size"])
+        log, step_times = get_group_log(log, model, step_times)
+        write_log(log, run_dir, group["rank"], train_cfg["total_steps"], steps_per_epoch, step_times)
+        # every eval_every steps, validation loss and exact match
+        # every checkpoint_every steps, save and export
 
-        log = training_step(
-            model,
-            micro_batches,
-            optimizer,
-            scheduler,
-            max_grad_norm,
-            use_autocast,
-            world_size,
-        )
+    close_group()
+    if group["rank"] == 0:
+        print(f"training done: {run_dir}")
+####
 
-        distributed_group_log, steptimes = get_group_log(log, model, steptimes)
 
-        close_group() # closing our torchrun group
-        print("Training concluded.")
-
-    #### loop over data
-    #### log every epoch and every batch etc
-
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="SFT on the tokenized xlam cache (single gpu, or ddp with torchrun)")
+    parser.add_argument("config", help="a yaml file from configs/train/")
+    args = parser.parse_args()
+    train(args.config)

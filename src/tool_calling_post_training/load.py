@@ -1,9 +1,15 @@
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 
 def get_tokenizer(id, revision):
     return AutoTokenizer.from_pretrained(id, revision = revision)
+
+
+def get_pad_id(id, revision) -> int:
+    # the tokenizer's pad id, or end-of-sequence if it has none
+    tokenizer = get_tokenizer(id, revision)
+    return tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
 
 
 def pick_device() -> torch.device:
@@ -27,4 +33,19 @@ def get_model(id, revision, device: torch.device, autocast:bool = False):
     #     outputs = model(**batch)
     #     loss = outputs.loss    
     
+    return model.to(device)
+
+
+
+def get_tiny_model(id, revision, device: torch.device, n_layers: int = 2, hidden_size: int = 256):
+    # same class and vocabulary as the real model, 2 small layers, random weights: tests the training code fast
+    config = AutoConfig.from_pretrained(id, revision = revision)
+    n_heads = 4
+    config.num_hidden_layers = n_layers
+    config.hidden_size = hidden_size
+    config.intermediate_size = hidden_size * 11 // 4  # keeps the real model's ratio, 5504 / 2048
+    config.num_attention_heads = n_heads
+    config.num_key_value_heads = n_heads
+    config.head_dim = hidden_size // n_heads
+    model = AutoModelForCausalLM.from_config(config, dtype = torch.float32)
     return model.to(device)

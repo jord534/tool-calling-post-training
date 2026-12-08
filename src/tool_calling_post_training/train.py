@@ -1,3 +1,8 @@
+import json
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
 
 import torch
 import random
@@ -7,9 +12,10 @@ from torch.nn.parallel import DistributedDataParallel
 import time
 from contextlib import nullcontext
 
-from src.tool_calling_post_training.distributed import(
+from tool_calling_post_training.distributed import(
     sum_accross_gpus,
     max_accross_gpus,
+    wait_for_all,
     
 )
 
@@ -50,9 +56,10 @@ def training_step(
     ):
     
     model.train() # make sure the model is in train mode
+    device = next(model.parameters()).device # a ddp wrapper has no .device: ask a parameter
 
-    if model.device.type == "cuda":
-        torch.cuda.reset_peak_memory_stats(model.device) 
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device) 
         torch.cuda.synchronize() # wait for previous GPU work to finish
 
     start = time.perf_counter()
@@ -63,15 +70,15 @@ def training_step(
     total_tokens = sum([batch["n_tokens"] for batch in micro_batches])
     total_loss = 0
     if world_size > 1:
-        learned_tokens = sum_accross_gpus(learned_tokens, model.device) # for DDP we will compute the average loss over all tokens involved accross GPUs
+        learned_tokens = sum_accross_gpus(learned_tokens, device) # for DDP we will compute the average loss over all tokens involved accross GPUs
 
     for i, batch in enumerate(micro_batches):
         model_sync_condition = get_context(model, i, len(micro_batches), world_size, fsdp) # handle gradient syncing behaviour
         with model_sync_condition:
-            labels = batch["labels"].to(model.device)
-            input_ids = batch["input_ids"].to(model.device)
-            attn_mask = batch["attention_mask"].to(model.device)
-            with torch.autocast(device_type=model.device.type, dtype=torch.bfloat16, enabled = use_autocast): # mixed precision
+            labels = batch["labels"].to(device)
+            input_ids = batch["input_ids"].to(device)
+            attn_mask = batch["attention_mask"].to(device)
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled = use_autocast): # mixed precision
                 model_output = model(input_ids=input_ids, attention_mask = attn_mask) # forward pass
             logits = model_output.logits
             loss = get_loss(logits, labels, learned_tokens)
@@ -90,11 +97,11 @@ def training_step(
     optimizer.step()
     scheduler.step()
     step = scheduler.last_epoch
-    if model.device.type == "cuda":
+    if device.type == "cuda":
         torch.cuda.synchronize()
     step_time = time.perf_counter() - start
 
-    peak_mem = torch.cuda.max_memory_allocated(model.device) / 1e9 if model.device.type == "cuda" else None
+    peak_mem = torch.cuda.max_memory_allocated(device) / 1e9 if device.type == "cuda" else None
 
     return {
         "step": step,
@@ -147,3 +154,51 @@ def get_loss(logits, labels, n_learned):
     loss = torch.nn.functional.cross_entropy(logits, labels, ignore_index=-100, reduction="sum") / n_learned
 
     return loss
+
+
+#### RUN FOLDER, EPOCHS, LOG
+def start_run(cfg: dict, config_path: str, rank: int, runs_root: Path) -> Path:
+    # artifacts/runs/<run_name>/ with a copy of the config and what produced the run; never overwritten
+    run_dir = Path(runs_root) / cfg["run_name"]
+    if rank == 0:
+        if run_dir.exists():
+            raise FileExistsError(f"{run_dir} already exists: change run_name or move the old run")
+        run_dir.mkdir(parents=True)
+        shutil.copy(config_path, run_dir / "config.yaml")
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(config_path).resolve().parent, capture_output=True, text=True).stdout.strip()
+        manifest = {
+            "run_name": cfg["run_name"],
+            "commit": commit,
+            "data_cache": cfg["data"]["cache"],
+            "started_at": datetime.now(timezone.utc).isoformat(),
+            "world_size": torch.distributed.get_world_size() if torch.distributed.is_initialized() else 1,
+            "torch": torch.__version__,
+            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        }
+        with open(run_dir / "run.json", "w") as f:
+            json.dump(manifest, f, indent=2)
+    wait_for_all()  # the other gpus wait until the folder exists
+    return run_dir
+
+
+def get_epoch_counts(n_micro_batches_per_epoch: int, total_steps: int, accumulation_steps: int) -> tuple[int, float]:
+    # enough epochs to serve total_steps x accumulation_steps micro-batches; steps per epoch for the log
+    if n_micro_batches_per_epoch == 0:
+        raise ValueError("No full micro-batch per gpu: fewer rows than micro_batch_size x gpus")
+    n_epochs = math.ceil(total_steps * accumulation_steps / n_micro_batches_per_epoch)
+    return n_epochs, n_micro_batches_per_epoch / accumulation_steps
+
+
+def write_log(log: dict, run_dir: Path, rank: int, total_steps: int, steps_per_epoch: float, step_times: list):
+    # rank 0 appends one json line per step to log.jsonl and prints a short line with the eta
+    if rank != 0:
+        return
+    log["epoch"] = log["step"] / steps_per_epoch
+    with open(run_dir / "log.jsonl", "a") as f:
+        f.write(json.dumps(log) + "\n")
+    recent = step_times[-20:]
+    eta_min = (total_steps - log["step"]) * sum(recent) / len(recent) / 60
+    print(f"step {log['step']}/{total_steps} | epoch {log['epoch']:.2f} | loss {log['loss']:.4f} | "
+          f"grad {log['grad_norm']:.2f} | lr {log['lr']:.2e} | learned {log['learned_tokens']}/{log['tokens']} | "
+          f"{log['step_time_s']:.2f}s | eta {eta_min:.0f} min")
+####
