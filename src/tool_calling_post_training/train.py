@@ -1,9 +1,7 @@
 
 import torch
-from torch.utils.data import DataLoader, DistributedSampler
-from datasets import Dataset
-from typing import Callable, Tuple
 import random
+import math
 import numpy as np
 
 def get_optimizer_and_lr_scheduler(model, lr, weight_decay, warmup_step, total_steps):
@@ -21,15 +19,9 @@ def get_optimizer_and_lr_scheduler(model, lr, weight_decay, warmup_step, total_s
 
     return optimizer, lr_scheduler
 
-def get_sampler_loader(dataset: Dataset, seed: int, micro_batch_size: int, fn: Callable, rank: int, world_size:int) -> Tuple[DistributedSampler, DataLoader]:
-    sampler = DistributedSampler(dataset, num_replicas=world_size, rank=rank,
-                                 shuffle=True, seed=seed, drop_last=True)
-    loader = DataLoader(dataset, batch_size=micro_batch_size, sampler=sampler,
-                        collate_fn=fn, drop_last=True)
-    return sampler, loader
 
 def set_seed(seed: int):
-    # every source of randomness depends on the seed: model init, data order, dropout
+    # every source of randomness depends on the seed: data order, dropout
     random.seed(seed) # python's core randomness
     np.random.seed(seed) # numpy core randomness
     torch.manual_seed(seed) # torch on cpu (also seeds the gpus)

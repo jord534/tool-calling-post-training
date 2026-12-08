@@ -12,7 +12,7 @@ import itertools
 
 # the loading dataset function
 
-def collate_batch(tokenized_data_list: list[dict]):
+def collate_batch(tokenized_data_list: list[dict], pad_token = 0):
     # this function reads a list of dicts created by tokenize_row:
     # {
     #     "input_ids": [321, 76, 82, 137, ...]
@@ -55,8 +55,8 @@ def collate_batch(tokenized_data_list: list[dict]):
         batch_n_tokens += this_n_tokens
         batch_n_learned += this_n_learned
 
-    input_ids = pad_sequence(vocab_ids_tsr_list, batch_first = True, padding_value = 0, padding_side="right")
-    attention_mask = pad_sequence(attention_mask_tsr_list, batch_first= True, padding_value = 0, padding_side="right")
+    input_ids = pad_sequence(vocab_ids_tsr_list, batch_first = True, padding_value = pad_token, padding_side="right")
+    attention_mask = pad_sequence(attention_mask_tsr_list, batch_first= True, padding_value = pad_token, padding_side="right")
     labels = pad_sequence(labels_tsr_list, batch_first= True, padding_value=-100, padding_side="right")
 
     B, longest_length = input_ids.shape
@@ -72,18 +72,18 @@ def collate_batch(tokenized_data_list: list[dict]):
         "n_learned": batch_n_learned,
     }
 
-def get_sampler_loader(dataset: Dataset, seed: int, micro_batch_size: int, fn: Callable, rank: int, world_size:int) -> Tuple[DistributedSampler, DataLoader]:
+def get_sampler_loader(dataset: Dataset, seed: int, micro_batch_size: int, fn: Callable, rank: int, world_size:int, shuffle:bool = True, drop_last:bool = True) -> Tuple[DistributedSampler, DataLoader]:
     sampler = DistributedSampler(dataset, num_replicas=world_size, rank=rank,
-                                 shuffle=True, seed=seed, drop_last=True)
+                                 shuffle=shuffle, seed=seed, drop_last=drop_last)
     loader = DataLoader(dataset, batch_size=micro_batch_size, sampler=sampler,
-                        collate_fn=fn, drop_last=True)
+                        collate_fn=fn, drop_last=drop_last)
     return sampler, loader
 
 
 def yield_batch(n_epochs:int, data_loader: DataLoader, data_sampler: DistributedSampler):
      for epoch in range(n_epochs):
           data_sampler.set_epoch(epoch)
-          yield from itertools.islice(data_loader)
+          yield from data_loader
           
 
 
@@ -93,16 +93,13 @@ def read_cached_data(cache_path: str) -> tuple[Dataset, Dataset, Dataset]:
 
     train_path = ds_path / "train"
     val_path = ds_path / "val"
-    test_path = ds_path / "test"
     if not train_path.exists():
         raise FileNotFoundError("Train path was not found.")
     if not val_path.exists():
         raise FileNotFoundError("Val path was not found.")
-    if not test_path.exists():
-            raise FileNotFoundError("Test path was not found.")
+
 
     train_set = load_from_disk(train_path)
     val_set = load_from_disk(val_path)
-    test_set = load_from_disk(test_path)
 
-    return train_set, val_set, test_set
+    return train_set, val_set

@@ -27,4 +27,4 @@ def get_model(id, revision, device: torch.device, autocast:bool = False):
     #     outputs = model(**batch)
     #     loss = outputs.loss    
     
-    return model.to(device).eval()
+    return model.to(device)

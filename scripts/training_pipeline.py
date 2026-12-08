@@ -15,10 +15,10 @@ from tool_calling_post_training.train import(
 )
 import torch
 
-def get_wrapped_model(model_name: str, revision: str, device: torch.device, autocast: bool, local_rank: int|None):
-    model = get_model(model_name, revision, device, autocast)#
+def get_wrapped_model(model_name: str, revision: str, device: torch.device, autocast: bool, world_size: int, local_rank: int|None):
+    model = get_model(model_name, revision, device, autocast)
     # wrap model / perform fsdp split
-    if local_rank:
+    if world_size > 1:
         wrapped_model = wrap_model_ddp(model, local_rank)
         return wrapped_model
     return model
@@ -45,7 +45,8 @@ def train():
         model_name, 
         revision, 
         device, 
-        autocast, 
+        autocast,
+        world_size, 
         local_rank
     )
 
@@ -60,7 +61,7 @@ def train():
     )
     
     # read and load raw cache
-    train_set, val_set, test_set = read_cached_data(cache_path)
+    train_set, val_set = read_cached_data(cache_path)
 
     # make the sampler and loader for train and val
     train_sampler, train_loader = get_sampler_loader(
@@ -78,7 +79,9 @@ def train():
         micro_batch_size,
         collate_batch,
         rank,
-        world_size
+        world_size,
+        shuffle = False,
+        drop_last=False,
     )
     
     # make batch yiekd object ("batches on tap") for train and val
@@ -92,12 +95,8 @@ def train():
         # gather gradients on GPU zeros, make backward pass, update weights on all
 
         # if epoch % eval_every == 0: run val set
-        
+
 
     #### loop over data
     #### log every epoch and every batch etc
-
-
-
-    
 
