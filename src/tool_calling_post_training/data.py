@@ -56,7 +56,7 @@ def collate_batch(tokenized_data_list: list[dict], pad_token = 0):
         batch_n_learned += this_n_learned
 
     input_ids = pad_sequence(vocab_ids_tsr_list, batch_first = True, padding_value = pad_token, padding_side="right")
-    attention_mask = pad_sequence(attention_mask_tsr_list, batch_first= True, padding_value = pad_token, padding_side="right")
+    attention_mask = pad_sequence(attention_mask_tsr_list, batch_first= True, padding_value = 0, padding_side="right")
     labels = pad_sequence(labels_tsr_list, batch_first= True, padding_value=-100, padding_side="right")
 
     B, longest_length = input_ids.shape
