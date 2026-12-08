@@ -1,0 +1,114 @@
+W1208 18:21:51.358000 1609 torch/distributed/run.py:982] 
+W1208 18:21:51.358000 1609 torch/distributed/run.py:982] *****************************************
+W1208 18:21:51.358000 1609 torch/distributed/run.py:982] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1208 18:21:51.358000 1609 torch/distributed/run.py:982] *****************************************
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:   0%|          | 1/219 [00:00<00:35,  6.16it/s]Loading weights:   0%|          | 1/219 [00:00<00:31,  6.97it/s]Loading weights:  23%|██▎       | 51/219 [00:00<00:00, 235.94it/s]Loading weights:  22%|██▏       | 49/219 [00:00<00:00, 236.86it/s]Loading weights:  39%|███▉      | 85/219 [00:00<00:00, 263.77it/s]Loading weights:  37%|███▋      | 82/219 [00:00<00:00, 271.55it/s]Loading weights:  53%|█████▎    | 115/219 [00:00<00:00, 270.35it/s]Loading weights:  51%|█████     | 112/219 [00:00<00:00, 269.89it/s]Loading weights:  66%|██████▌   | 145/219 [00:00<00:00, 278.80it/s]Loading weights:  64%|██████▍   | 141/219 [00:00<00:00, 273.02it/s]Loading weights:  80%|███████▉  | 175/219 [00:00<00:00, 264.74it/s]Loading weights:  80%|███████▉  | 175/219 [00:00<00:00, 276.96it/s]Loading weights:  93%|█████████▎| 204/219 [00:00<00:00, 270.52it/s]Loading weights:  95%|█████████▍| 208/219 [00:00<00:00, 288.61it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 257.70it/s]
+Loading weights: 100%|██████████| 219/219 [00:00<00:00, 264.80it/s]
+step 1/30 | epoch 0.00 | loss 0.1960 | grad 5.76 | lr 1.67e-06 | learned 4034/47326 | 3.66s | eta 2 min
+step 2/30 | epoch 0.00 | loss 0.1752 | grad 5.37 | lr 3.33e-06 | learned 4294/48269 | 2.88s | eta 2 min
+step 3/30 | epoch 0.00 | loss 0.1661 | grad 4.63 | lr 5.00e-06 | learned 4238/45776 | 2.74s | eta 1 min
+step 4/30 | epoch 0.00 | loss 0.1284 | grad 3.22 | lr 6.67e-06 | learned 4557/51538 | 2.95s | eta 1 min
+step 5/30 | epoch 0.01 | loss 0.0705 | grad 2.04 | lr 4.98e-06 | learned 4144/47245 | 2.82s | eta 1 min
+step 6/30 | epoch 0.01 | loss 0.0704 | grad 1.34 | lr 4.93e-06 | learned 4477/46777 | 3.06s | eta 1 min
+step 7/30 | epoch 0.01 | loss 0.0565 | grad 1.13 | lr 4.85e-06 | learned 4698/51645 | 3.18s | eta 1 min
+step 8/30 | epoch 0.01 | loss 0.0944 | grad 1.34 | lr 4.73e-06 | learned 4450/47541 | 3.20s | eta 1 min
+step 9/30 | epoch 0.01 | loss 0.0536 | grad 1.84 | lr 4.59e-06 | learned 3929/47454 | 2.93s | eta 1 min
+step 10/30 | epoch 0.01 | loss 0.0641 | grad 1.00 | lr 4.42e-06 | learned 4182/46780 | 2.61s | eta 1 min
+step 11/30 | epoch 0.01 | loss 0.0479 | grad 0.91 | lr 4.22e-06 | learned 4555/46005 | 2.69s | eta 1 min
+step 12/30 | epoch 0.01 | loss 0.0651 | grad 1.14 | lr 3.99e-06 | learned 4538/47988 | 3.04s | eta 1 min
+[rank1]:[W1208 18:22:45.478007735 CUDACachingAllocator.cpp:623] expandable_segments: memory mapping failed with OOM on device 1 while trying to map 20971520 bytes (free: 11468800, total: 85093777408).
+[rank1]:[W1208 18:22:46.760170783 CUDACachingAllocator.cpp:623] expandable_segments: memory mapping failed with OOM on device 1 while trying to map 20971520 bytes (free: 11468800, total: 85093777408).
+[rank1]: Traceback (most recent call last):
+[rank1]:   File "/root/tool-calling-post-training/scripts/training_pipeline.py", line 121, in <module>
+[rank1]:     train(args.config)
+[rank1]:     ~~~~~^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/scripts/training_pipeline.py", line 104, in train
+[rank1]:     log = training_step(model, micro_batches, optimizer, scheduler, train_cfg["max_grad_norm"],
+[rank1]:                         train_cfg["autocast"], group["world_size"])
+[rank1]:   File "/root/tool-calling-post-training/src/tool_calling_post_training/train.py", line 82, in training_step
+[rank1]:     model_output = model(input_ids=input_ids, attention_mask = attn_mask) # forward pass
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+[rank1]:     return self._call_impl(*args, **kwargs)
+[rank1]:            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+[rank1]:     return forward_call(*args, **kwargs)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/parallel/distributed.py", line 1912, in forward
+[rank1]:     else self._run_ddp_forward(*inputs, **kwargs)
+[rank1]:          ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/parallel/distributed.py", line 1737, in _run_ddp_forward
+[rank1]:     return self.module(*inputs, **kwargs)  # type: ignore[index]
+[rank1]:            ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+[rank1]:     return self._call_impl(*args, **kwargs)
+[rank1]:            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+[rank1]:     return forward_call(*args, **kwargs)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/transformers/utils/deprecation.py", line 173, in wrapped_func
+[rank1]:     return func(*args, **kwargs)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/transformers/utils/generic.py", line 1036, in wrapper
+[rank1]:     output = func(self, *args, **kwargs)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/transformers/models/llama/modeling_llama.py", line 471, in forward
+[rank1]:     logits = self.lm_head(hidden_states)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+[rank1]:     return self._call_impl(*args, **kwargs)
+[rank1]:            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+[rank1]:     return forward_call(*args, **kwargs)
+[rank1]:   File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/nn/modules/linear.py", line 134, in forward
+[rank1]:     return F.linear(input, self.weight, self.bias)
+[rank1]:            ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank1]: torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 1004.00 MiB. GPU 1 has a total capacity of 79.25 GiB of which 550.94 MiB is free. Including non-PyTorch memory, this process has 78.70 GiB memory in use. Of the allocated memory 76.89 GiB is allocated by PyTorch, and 713.41 MiB is reserved by PyTorch but unallocated. expandable_segments is enabled. If instead the process is running out of virtual address space (VSZ), expandable segments may be over-reserving VA (each segment reserves ~9/8 of device memory, times the number of streams); reduce it via PYTORCH_CUDA_ALLOC_CONF expandable_segments_reserve / expandable_segments_reserve_by_class.
+W1208 18:22:47.724000 1609 torch/distributed/elastic/multiprocessing/api.py:1028] Sending process 1677 closing signal SIGTERM
+/root/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/mp-j_i3mv5l'}
+  warnings.warn(
+E1208 18:22:48.485000 1609 torch/distributed/elastic/multiprocessing/api.py:1002] failed (exitcode: 1) local_rank: 1 (pid: 1678) of binary: /root/tool-calling-post-training/.venv/bin/python
+Traceback (most recent call last):
+  File "/root/tool-calling-post-training/.venv/bin/torchrun", line 10, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 384, in wrapper
+    result = f(*args, **kwargs)
+  File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/distributed/run.py", line 1138, in main
+    run(args)
+    ~~~^^^^^^
+  File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/distributed/run.py", line 1129, in run
+    elastic_launch(
+    ~~~~~~~~~~~~~~~
+        config=config,
+        ~~~~~~~~~~~~~~
+        entrypoint=cmd,
+        ~~~~~~~~~~~~~~~
+    )(*cmd_args)
+    ~^^^^^^^^^^^
+  File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/distributed/launcher/api.py", line 197, in __call__
+    return launch_agent(
+        self._config,
+    ...<2 lines>...
+        health_check_server=self._health_check_server,
+    )
+  File "/root/tool-calling-post-training/.venv/lib/python3.15/site-packages/torch/distributed/launcher/api.py", line 386, in launch_agent
+    raise ChildFailedError(
+    ...<2 lines>...
+    )
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+scripts/training_pipeline.py FAILED
+------------------------------------------------------------
+Failures:
+[1]:
+  time      : 2026-12-08_18:22:48
+  host      : 7207a510db4a
+  rank      : 0 (local_rank: 0)
+  exitcode  : -15 (pid: 1677)  (SIGTERM)
+  error_file: <N/A>
+  traceback : Signal 15 (SIGTERM) received by PID 1677
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-08_18:22:47
+  host      : 7207a510db4a
+  rank      : 1 (local_rank: 1)
+  exitcode  : 1 (pid: 1678) 
+  error_file: <N/A>
+  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+============================================================

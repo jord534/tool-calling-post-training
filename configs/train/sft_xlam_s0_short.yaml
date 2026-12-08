@@ -11,8 +11,8 @@ data:
   cache: artifacts/data/xlam-function-calling-60k_7c80e6bf   # same name as configs/eval/benchmarks.yaml
 
 train:
-  micro_batch_size: 8
-  accumulation_steps: 4           # x 8 x 2 gpus = 64 examples per step
+  micro_batch_size: 4
+  accumulation_steps: 8           # x 4 x 2 gpus = 64 examples per step
   lr_schedule: cosine
   learning_rate: 5.0e-6           # salesforce's value
   warmup_steps: 3                 # short run: reach the full learning rate quickly
