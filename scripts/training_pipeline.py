@@ -2,6 +2,8 @@ from tool_calling_post_training.load import get_model
 from tool_calling_post_training.distributed import (
     open_group,
     wrap_model_ddp,
+    get_group_log,
+    close_group
 )
 from tool_calling_post_training.data import (
     read_cached_data,
@@ -12,6 +14,7 @@ from tool_calling_post_training.data import (
 from tool_calling_post_training.train import(
     get_optimizer_and_lr_scheduler,
     set_seed,
+    training_step,
 )
 import torch
 
@@ -84,18 +87,30 @@ def train():
         drop_last=False,
     )
     
-    # make batch yiekd object ("batches on tap") for train and val
-    next_batch = yield_batch(n_epochs, train_loader, train_sampler)
+    # make batch yield object ("batches on tap") for train and val
+    batches = yield_batch(n_epochs, train_loader, train_sampler)
 
+    steptimes = []
     # loop over epochs
-    for epoch in range(n_epochs):
+    for step in range(n_steps):
         # make batch
+        # prepare the micro_batches
+        micro_batches = [next(batches) for _ in range(accumulation_steps)] 
 
-        # forward pass in DDP
-        # gather gradients on GPU zeros, make backward pass, update weights on all
+        log = training_step(
+            model,
+            micro_batches,
+            optimizer,
+            scheduler,
+            max_grad_norm,
+            use_autocast,
+            world_size,
+        )
 
-        # if epoch % eval_every == 0: run val set
+        distributed_group_log, steptimes = get_group_log(log, model, steptimes)
 
+        close_group() # closing our torchrun group
+        print("Training concluded.")
 
     #### loop over data
     #### log every epoch and every batch etc

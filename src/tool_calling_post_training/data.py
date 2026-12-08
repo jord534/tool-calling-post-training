@@ -87,7 +87,7 @@ def yield_batch(n_epochs:int, data_loader: DataLoader, data_sampler: Distributed
           
 
 
-def read_cached_data(cache_path: str) -> tuple[Dataset, Dataset, Dataset]:
+def read_cached_data(cache_path: str) -> tuple[Dataset, Dataset]:
     # this reads what was previously saved
     ds_path = Path(cache_path)
 

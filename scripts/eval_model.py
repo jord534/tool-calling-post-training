@@ -179,6 +179,8 @@ def generate_answers(
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
+    model = model.eval()
+
     lengths = [len(tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts]
     batches = make_batches(lengths, batch_size, max_new_tokens, token_budget)
     answers = [None] * len(prompts)
