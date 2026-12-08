@@ -1,23 +1,37 @@
 #!/usr/bin/env bash
-# rents 1 gpu with >= 80 GB on vast.ai (the cheapest a100 or rtx pro 6000), prepares the data, evaluates b0 then ref,
-# syncs the results to the mac, destroys the instance
-# any error (setup, data, eval, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
-# usage, from the repo root on the mac: scripts/vast_eval.sh
+# rents gpus on vast.ai, prepares the data, then runs one job, syncs the results to the mac, destroys the instance
+#   JOB=eval (default): 1 gpu with >= 80 GB (cheapest a100 or rtx pro 6000), evaluates MODELS -> eval/<model>/
+#   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/ (checkpoints stay on the instance)
+# any error (setup, data, job, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
+# usage, from the repo root on the mac:
+#   scripts/vastai_run.sh
+#   JOB=train CONFIG=configs/train/sft_xlam_s0_short.yaml FAILSAFE_MIN=45 scripts/vastai_run.sh
 # before: HF_TOKEN exported, configs pushed to origin/BRANCH (the instance clones it)
 set -uo pipefail
 
 #### SETTINGS
 REPO_URL="https://github.com/jord534/tool-calling-post-training.git"
 BRANCH="${BRANCH:-main}"
+JOB="${JOB:-eval}"            # eval or train
 DATA_CONFIG="configs/data/xlam.yaml"
 BENCH_CONFIG="configs/eval/benchmarks.yaml"
-MODELS="${MODELS:-b0 ref}"
+MODELS="${MODELS:-b0 ref}"    # eval only
+CONFIG="${CONFIG:-}"          # train only: a yaml from configs/train/
 BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
 TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
 # inet_down in Mbit/s: setup downloads 4-5 GB (torch + cuda libraries), about 1 min at 1 Gbit/s
-QUERY="${QUERY:-num_gpus=1 gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000}"
-GPU_NAMES="A100|PRO 6000"     # only these gpus are kept from the search
+COMMON_QUERY="gpu_ram>=79 cuda_vers>=13.0 disk_space>=60 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000"
+if [ "$JOB" = train ]; then
+    # ddp all-reduces 5.4 GB of fp32 gradients per step: sxm boards link their gpus with nvlink, pcie cards don't
+    NUM_GPUS=2
+    QUERY="${QUERY:-num_gpus=2 gpu_name=A100_SXM4 $COMMON_QUERY}"
+    GPU_NAMES="A100 SXM"
+else
+    NUM_GPUS=1
+    QUERY="${QUERY:-num_gpus=1 $COMMON_QUERY}"
+    GPU_NAMES="A100|PRO 6000"
+fi
 OFFER="${OFFER:-}"            # set it to rent a specific offer id, skips the search
 IMAGE="${IMAGE:-nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04}"  # torch brings its own cuda libraries, the image only needs the driver
 DISK=60
@@ -33,7 +47,7 @@ LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 #### LOGGING
 mkdir -p "$LOCAL_DIR/reports"
-LOG="$LOCAL_DIR/reports/vast_eval_$(date +%Y%m%d_%H%M%S).log"
+LOG="$LOCAL_DIR/reports/vast_${JOB}_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 ####
@@ -49,7 +63,7 @@ remote() { ssh $SSH_OPTS -p "$(get port)" "root@$(get host)" "$@"; }
 remote_vars() { for v in "$@"; do printf '%s=%q\n' "$v" "${!v}"; done; }
 ####
 
-#### SYNC: eval results and this instance's report folder (logs, gpu, commit); nothing else
+#### SYNC: this instance's report folder (logs, gpu, commit), then the job's results; nothing else
 sync_back() {
     local rsh src ok=0 m
     rsh="ssh $SSH_OPTS -p $(get port)"
@@ -58,6 +72,14 @@ sync_back() {
     rsync -az -e "$rsh" "$src/$(get out)/" "$LOCAL_DIR/$(get out)/" || ok=1
     if remote "test -f $SETUP_LOG" 2>/dev/null; then
         rsync -az -e "$rsh" "root@$(get host):$SETUP_LOG" "$LOCAL_DIR/$(get out)/setup.out" || ok=1
+    fi
+    if [ "$JOB" = train ]; then
+        # the run folder: config, run.json, log.jsonl; checkpoints are too big to bring back
+        if remote "test -d $REMOTE_DIR/artifacts/runs/$RUN_NAME" 2>/dev/null; then
+            mkdir -p "$LOCAL_DIR/artifacts/runs/$RUN_NAME"
+            rsync -az -e "$rsh" --exclude=checkpoints/ "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
+        fi
+        return $ok
     fi
     for m in $MODELS; do
         # only once the eval wrote metrics.json: a half-written folder would look like a result
@@ -115,15 +137,29 @@ user="$(curl -s -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/
 [ -n "$user" ] || { say "HF_TOKEN is rejected by huggingface"; exit 1; }
 say "huggingface user: $user"
 git -C "$LOCAL_DIR" fetch -q origin "$BRANCH" || { say "cannot fetch origin/$BRANCH"; exit 1; }
-for f in $DATA_CONFIG $BENCH_CONFIG configs/eval/models.yaml scripts/prepare_xlam.py scripts/fetch.py scripts/eval_model.py; do
+case "$JOB" in
+    eval)  NEEDED="$BENCH_CONFIG configs/eval/models.yaml scripts/fetch.py scripts/eval_model.py" ;;
+    train) [ -n "$CONFIG" ] || { say "JOB=train needs CONFIG=configs/train/<name>.yaml"; exit 1; }
+           NEEDED="$CONFIG scripts/training_pipeline.py" ;;
+    *)     say "JOB must be eval or train, got $JOB"; exit 1 ;;
+esac
+for f in $DATA_CONFIG scripts/prepare_xlam.py $NEEDED; do
     git -C "$LOCAL_DIR" cat-file -e "origin/$BRANCH:$f" 2>/dev/null || { say "$f is not pushed to origin/$BRANCH"; exit 1; }
 done
-# the cache folder named in benchmarks.yaml must be the one prepare_xlam builds; the mac's copy proves the name
-CACHE="$(sed -n 's/^xlam_cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$BENCH_CONFIG")"
-[ -f "$LOCAL_DIR/$CACHE/manifest.json" ] || { say "$CACHE/manifest.json not found on the mac: run prepare_xlam.py locally once, or fix xlam_cache"; exit 1; }
-for m in $MODELS; do
-    [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
-done
+# the cache folder the job reads must be the one prepare_xlam builds; the mac's copy proves the name
+if [ "$JOB" = train ]; then
+    CACHE="$(sed -n 's/^ *cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$CONFIG")"
+    RUN_NAME="$(sed -n 's/^run_name: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$CONFIG")"
+    [ -n "$RUN_NAME" ] || { say "no run_name in $CONFIG"; exit 1; }
+    [ -e "$LOCAL_DIR/artifacts/runs/$RUN_NAME" ] && { say "artifacts/runs/$RUN_NAME already exists on the mac: change run_name or move it away"; exit 1; }
+else
+    CACHE="$(sed -n 's/^xlam_cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$BENCH_CONFIG")"
+    RUN_NAME=""
+    for m in $MODELS; do
+        [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
+    done
+fi
+[ -f "$LOCAL_DIR/$CACHE/manifest.json" ] || { say "$CACHE/manifest.json not found on the mac: run prepare_xlam.py locally once, or fix the cache path"; exit 1; }
 caffeinate -i -w $MAIN_PID &  # mac stays awake while this runs (plugged in, lid open)
 ####
 
@@ -139,7 +175,7 @@ fi
 for offer in $OFFER; do
     out="$(vastai create instance "$offer" --image "$IMAGE" --disk $DISK --ssh --direct --raw 2>&1)"
     id="$(echo "$out" | json "d.get('new_contract') or ''" 2>/dev/null)"
-    if [ -n "$id" ]; then echo "$id" > "$STATE/id"; echo "reports/vast_eval_$id" > "$STATE/out"; break; fi
+    if [ -n "$id" ]; then echo "$id" > "$STATE/id"; echo "reports/vast_${JOB}_$id" > "$STATE/out"; break; fi
     say "offer $offer failed: $out"
 done
 [ -n "$(get id)" ] || { say "could not rent"; exit 1; }
@@ -174,7 +210,11 @@ url="${url#ssh://}"; url="${url#root@}"
 echo "${url%:*}" > "$STATE/host"
 echo "${url##*:}" > "$STATE/port"
 say "to watch: ssh -i $KEY -p $(get port) root@$(get host)"
-say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
+if [ "$JOB" = train ]; then
+    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,train}.out"
+else
+    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
+fi
 until remote true 2>/dev/null; do
     [ "$(minutes)" -ge $BOOT_TIMEOUT_MIN ] && { say "ssh not reachable after $BOOT_TIMEOUT_MIN min"; exit 1; }
     sleep 10 & wait $!
@@ -189,7 +229,7 @@ printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && 
 #### SET UP THE INSTANCE: tools, clone, packages, gpu check; stops at the first error (then finish destroys)
 say "setting up"
 OUT="$(get out)"
-{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT SETUP_LOG SYNC_TIMEOUT_MIN; cat <<'SETUP'; } | remote bash -s
+{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT SETUP_LOG SYNC_TIMEOUT_MIN NUM_GPUS; cat <<'SETUP'; } | remote bash -s
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 exec > >(tee -a "$SETUP_LOG") 2>&1  # shown on the mac and written on the instance
@@ -212,19 +252,19 @@ git rev-parse HEAD > "$OUT/commit.txt"
 step "uv sync: python + packages, 4-5 GB"
 timeout "${SYNC_TIMEOUT_MIN}m" uv sync --locked || { step "uv sync failed or took over $SYNC_TIMEOUT_MIN min"; exit 1; }
 step "checking the gpu"
-uv run python -c "import torch; assert torch.cuda.is_available(), 'no cuda'; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))" | tee "$OUT/gpu.txt"
-nvidia-smi >> "$OUT/gpu.txt"
+uv run python -c "import torch; n = torch.cuda.device_count(); assert n == $NUM_GPUS, f'expected $NUM_GPUS gpus, found {n}'; print(torch.__version__, torch.version.cuda, n, 'x', torch.cuda.get_device_name(0))" | tee "$OUT/gpu.txt"
+{ nvidia-smi; nvidia-smi topo -m; } >> "$OUT/gpu.txt"  # topo: NV# between the gpus = nvlink
 SETUP
 [ $? -eq 0 ] || { say "setup failed"; exit 1; }
 say "setup done at +$(minutes) min: $(remote "head -1 $REMOTE_DIR/$OUT/gpu.txt" 2>/dev/null)"
 ####
 
-#### RUN in tmux (survives ssh drops): data, benchmarks, then each model; stops at the first error
+#### RUN in tmux (survives ssh drops): data, then the job's commands; stops at the first error
 # STAGE = what runs now, FAILED = what broke, DONE = all finished
-{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET; cat <<'LAUNCH'; } | remote bash -s
+{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS; cat <<'LAUNCH'; } | remote bash -s
 set -euo pipefail
 cd "$REMOTE_DIR"
-declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET > "$OUT/env.sh"
+declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS > "$OUT/env.sh"
 cat > "$OUT/run.sh" <<'RUN'
 source "$(dirname "$0")/env.sh"
 export PATH="$HOME/.local/bin:$PATH"
@@ -234,18 +274,23 @@ step() {
     echo "$name" > "$OUT/STAGE"
     "$@" > "$OUT/$name.out" 2>&1 || { echo "$name exit $?" > "$OUT/FAILED"; exit 1; }
 }
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # less memory lost to fragmentation
 step prepare uv run python scripts/prepare_xlam.py "$DATA_CONFIG"
-step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
 [ -f "$CACHE/manifest.json" ] || { echo "prepare built something else than $CACHE" > "$OUT/FAILED"; exit 1; }
-for m in $MODELS; do
-    step "eval_$m" uv run python scripts/eval_model.py --model "$m" ${BATCH_SIZE:+--batch-size "$BATCH_SIZE"} ${TOKEN_BUDGET:+--token-budget "$TOKEN_BUDGET"}
-done
+if [ "$JOB" = train ]; then
+    step train uv run torchrun --standalone --nproc_per_node="$NUM_GPUS" scripts/training_pipeline.py "$CONFIG"
+else
+    step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
+    for m in $MODELS; do
+        step "eval_$m" uv run python scripts/eval_model.py --model "$m" ${BATCH_SIZE:+--batch-size "$BATCH_SIZE"} ${TOKEN_BUDGET:+--token-budget "$TOKEN_BUDGET"}
+    done
+fi
 touch "$OUT/DONE"
 RUN
 tmux new -d -s eval "bash $OUT/run.sh"
 LAUNCH
 [ $? -eq 0 ] || { say "launch failed"; exit 1; }
-say "running: data, benchmarks, then $MODELS"
+if [ "$JOB" = train ]; then say "running: data, then torchrun on $CONFIG"; else say "running: data, benchmarks, then $MODELS"; fi
 ####
 
 #### WATCH: stop when DONE or FAILED, or when ssh fails 5 polls in a row
@@ -276,6 +321,7 @@ done
 [ "$result" = ok ] || remote "tail -n 30 $REMOTE_DIR/$OUT/\$(cat $REMOTE_DIR/$OUT/STAGE).out" 2>/dev/null
 finish
 stop_failsafe
-say "done in $(minutes) min, results in eval/ and $OUT/"
+if [ "$JOB" = train ]; then RESULTS="artifacts/runs/$RUN_NAME/"; else RESULTS="eval/"; fi
+say "done in $(minutes) min, results in $RESULTS and $OUT/"
 [ "$result" = ok ]
 ####
