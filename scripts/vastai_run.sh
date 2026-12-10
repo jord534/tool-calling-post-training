@@ -7,12 +7,14 @@
 #   HUB_REPO=<user>/<repo> (train): the instance itself uploads the run folder to that private hugging face repo as it goes
 #              (needs HF_WRITE_TOKEN); the mac then only copies the logs, and RESUME=1 downloads the checkpoint from the repo
 # any error (setup, data, job, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
+# a closed terminal window or a mac restart only detaches: the instance keeps running, ATTACH=<id> watches it again
 # usage, from the repo root on the mac:
 #   scripts/vastai_run.sh
 #   JOB=train CONFIG=configs/train/sft_xlam_s0_short.yaml FAILSAFE_MIN=45 scripts/vastai_run.sh
 #   JOB=train CONFIG=configs/train/sft_xlam_no_tool_s0.yaml DATA_CONFIG=configs/data/xlam_no_tool.yaml FAILSAFE_MIN=270 scripts/vastai_run.sh
 #   JOB=train RESUME=1 CONFIG=configs/train/sft_xlam_s0.yaml FAILSAFE_MIN=120 scripts/vastai_run.sh
 #   JOB=train HUB_REPO=jord534/tool-calling-checkpoints CONFIG=configs/train/sft_xlam_s0.yaml FAILSAFE_MIN=240 scripts/vastai_run.sh
+#   ATTACH=<instance id> + the same JOB, CONFIG, HUB_REPO, DATA_CONFIG as the launch, FAILSAFE_MIN = minutes left
 # before: HF_TOKEN exported, configs pushed to origin/BRANCH (the instance clones it)
 set -uo pipefail
 
@@ -27,6 +29,7 @@ CONFIG="${CONFIG:-}"          # train only: a yaml from configs/train/
 RESUME="${RESUME:-}"          # train only: 1 = continue CONFIG's run from its newest checkpoint (on the mac, or in HUB_REPO)
 HUB_REPO="${HUB_REPO:-}"      # train only: private hf repo the instance uploads the run to; HF_WRITE_TOKEN must be exported
 HUB_TOKEN_FILE="/root/.hf_write_token"
+ATTACH="${ATTACH:-}"          # an instance id this script launched earlier: skips renting, setup and launch, then watches
 BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
 TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
@@ -174,6 +177,7 @@ destroy() {
 
 #### FINISH: sync then destroy, runs once (mkdir is atomic: the first caller gets the lock)
 finish() {
+    [ -d "$STATE/detached" ] && return 0  # left running on purpose
     mkdir "$STATE/lock" 2>/dev/null || return 1
     if [ -n "$(get host)" ]; then
         say "syncing to the mac"
@@ -192,7 +196,21 @@ finish() {
     return 0
 }
 stop_failsafe() { kill "$(get failsafe)" 2>/dev/null; }
-trap 'finish; stop_failsafe; exit 130' INT TERM
+attach_command() {
+    echo "ATTACH=$(get id) JOB=$JOB ${CONFIG:+CONFIG=$CONFIG }${HUB_REPO:+HUB_REPO=$HUB_REPO }DATA_CONFIG=$DATA_CONFIG ${MODELS:+MODELS=\"$MODELS\" }FAILSAFE_MIN=<minutes left> scripts/vastai_run.sh"
+}
+# a closed window (HUP) or a mac restart (TERM): leave the instance running, it doesn't need the mac to train
+detach() {
+    [ -d "$STATE/lock" ] && return 0       # finish already ran: nothing left running
+    [ -n "$(get id)" ] || return 0         # nothing rented yet
+    mkdir "$STATE/detached" 2>/dev/null || return 0
+    stop_failsafe
+    say "!!! detached: instance $(get id) keeps running and billing, with no failsafe until you attach again:"
+    say "    $(attach_command)"
+}
+# ctrl-c = stop on purpose: sync + destroy
+trap 'finish; stop_failsafe; exit 130' INT
+trap 'detach; exit 143' TERM HUP
 trap 'finish; stop_failsafe' EXIT
 ####
 
@@ -223,7 +241,9 @@ if [ "$JOB" = train ]; then
         [ "$code" = 200 ] || { say "$HUB_REPO not reachable with HF_WRITE_TOKEN (http $code): create the private repo first"; exit 1; }
         git -C "$LOCAL_DIR" cat-file -e "origin/$BRANCH:scripts/hub_sync.py" 2>/dev/null || { say "scripts/hub_sync.py is not pushed to origin/$BRANCH"; exit 1; }
     fi
-    if [ -n "$RESUME" ] && [ -n "$HUB_REPO" ]; then
+    if [ -n "$ATTACH" ]; then
+        :  # the run is already going on the instance
+    elif [ -n "$RESUME" ] && [ -n "$HUB_REPO" ]; then
         RESUME_STEP="$(hub_latest_resume_step)"
         [ -n "$RESUME_STEP" ] || { say "RESUME=1 but $HUB_REPO has no step_<n>.pt + resume_step_<n>.pt pair under $RUN_NAME/checkpoints"; exit 1; }
         say "will resume $RUN_NAME from step $RESUME_STEP, downloaded from $HUB_REPO"
@@ -240,15 +260,24 @@ if [ "$JOB" = train ]; then
 else
     CACHE="$(sed -n 's/^xlam_cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$BENCH_CONFIG")"
     RUN_NAME=""
-    for m in $MODELS; do
-        [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
-    done
+    if [ -z "$ATTACH" ]; then
+        for m in $MODELS; do
+            [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
+        done
+    fi
 fi
 [ -f "$LOCAL_DIR/$CACHE/manifest.json" ] || { say "$CACHE/manifest.json not found on the mac: run prepare_xlam.py locally once, or fix the cache path"; exit 1; }
 caffeinate -i -w $MAIN_PID &  # mac stays awake while this runs (plugged in, lid open)
 ####
 
 #### RENT: OFFER if set, else the 5 cheapest matching offers in turn (an offer can be taken in the meantime)
+LABEL="tcpt_${JOB}_${RUN_NAME:-eval}"  # set at creation: ATTACH checks it, so a wrong id can't touch another instance
+if [ -n "$ATTACH" ]; then
+    label="$(vastai show instance "$ATTACH" --raw 2>/dev/null | json "d.get('label') or ''" 2>/dev/null)"
+    [ "$label" = "$LABEL" ] || { say "instance $ATTACH has label '$label', expected '$LABEL': wrong id, or JOB/CONFIG differ from the launch"; exit 1; }
+    echo "$ATTACH" > "$STATE/id"; echo "reports/vast_${JOB}_$ATTACH" > "$STATE/out"
+    offer="(attached)"
+else
 if [ -z "$OFFER" ]; then
     say "searching: $QUERY, gpu name ~ $GPU_NAMES"
     offers="$(vastai search offers "$QUERY" -o 'dph_total' --storage $DISK --raw 2>/dev/null)"
@@ -258,15 +287,16 @@ if [ -z "$OFFER" ]; then
     echo "$offers" | json "'\n'.join(f\"  {o['id']}  {o['gpu_name']}  {o['gpu_ram']/1024:.0f} GB  \${o['dph_total']:.3f}/h\" for o in $keep)"
 fi
 for offer in $OFFER; do
-    out="$(vastai create instance "$offer" --image "$IMAGE" --disk $DISK --ssh --direct --raw 2>&1)"
+    out="$(vastai create instance "$offer" --image "$IMAGE" --disk $DISK --ssh --direct --label "$LABEL" --raw 2>&1)"
     id="$(echo "$out" | json "d.get('new_contract') or ''" 2>/dev/null)"
     if [ -n "$id" ]; then echo "$id" > "$STATE/id"; echo "reports/vast_${JOB}_$id" > "$STATE/out"; break; fi
     say "offer $offer failed: $out"
 done
+fi
 [ -n "$(get id)" ] || { say "could not rent"; exit 1; }
 START=$(date +%s)
 minutes() { echo $(( ($(date +%s) - START) / 60 )); }
-say "instance $(get id) created from offer $offer, failsafe at $(date -r $((START + FAILSAFE_MIN * 60)) +%H:%M)"
+say "instance $(get id) from offer $offer, failsafe at $(date -r $((START + FAILSAFE_MIN * 60)) +%H:%M)"
 ####
 
 #### FAILSAFE: separate process, at FAILSAFE_MIN -> sync + destroy, then stops the main script
@@ -306,6 +336,7 @@ until remote true 2>/dev/null; do
 done
 ####
 
+if [ -z "$ATTACH" ]; then  # attach: tokens, setup and launch were done by the first launch
 #### HF TOKEN: through ssh stdin into the file huggingface_hub reads, never on a command line
 printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && cat > ~/.cache/huggingface/token' \
     || { say "could not write the hf token"; exit 1; }
@@ -410,6 +441,9 @@ LAUNCH
 [ $? -eq 0 ] || { say "launch failed"; exit 1; }
 if [ "$JOB" = train ]; then say "running: data, then torchrun on $CONFIG"; else say "running: data, benchmarks, then $MODELS"; fi
 ####
+else
+    say "attached: watching what runs on instance $ATTACH"
+fi
 
 #### WATCH: stop when DONE or FAILED; train: copy the run folder at every check
 # ssh down: ask vast; stop if the instance isn't running anymore, or after UNREACHABLE_MIN while it says running
@@ -438,8 +472,12 @@ while :; do
         fails=$((fails + 1))
         status="$(vast_status)"
         say "ssh failed ($fails), vast says: $status"
-        [ "$status" = running ] || { say "!!! the instance is $status: giving up"; break; }
-        [ $((fails * POLL_S)) -ge $((UNREACHABLE_MIN * 60)) ] && { say "!!! no ssh for $UNREACHABLE_MIN min although vast says running: giving up"; break; }
+        # "unknown" = vast itself not reachable: likely the mac's own network (a bag, a train): keep waiting
+        case "$status" in
+            running|unknown) ;;
+            *) say "!!! the instance is $status: giving up"; break ;;
+        esac
+        [ "$status" = running ] && [ $((fails * POLL_S)) -ge $((UNREACHABLE_MIN * 60)) ] && { say "!!! no ssh for $UNREACHABLE_MIN min although vast says running: giving up"; break; }
     fi
 done
 ####
