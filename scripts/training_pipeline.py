@@ -28,6 +28,8 @@ from tool_calling_post_training.train import (
     write_log,
     run_validation,
     save_checkpoint,
+    resume_run,
+    load_resume_state,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -58,17 +60,23 @@ def get_wrapped_model(model_cfg: dict, device: torch.device, autocast: bool, wor
 
 
 #### TRAIN
-def train(config_path: str):
+def train(config_path: str, resume: bool = False):
     cfg = load_config(config_path)
     train_cfg = cfg["train"]
 
     group = open_group(pick_device())  # rank, local_rank, world_size, device
-    run_dir = start_run(cfg, config_path, group["rank"], REPO_ROOT / "artifacts" / "runs")
+    runs_root = REPO_ROOT / "artifacts" / "runs"
+    if resume:
+        run_dir, start_step = resume_run(cfg, config_path, group["rank"], runs_root)
+    else:
+        run_dir, start_step = start_run(cfg, config_path, group["rank"], runs_root), 0
     set_seed(cfg["seed"])
 
     model = get_wrapped_model(cfg["model"], group["device"], train_cfg["autocast"], group["world_size"], group["local_rank"])
     optimizer, scheduler = get_optimizer_and_lr_scheduler(
         model, train_cfg["learning_rate"], train_cfg["weight_decay"], train_cfg["warmup_steps"], train_cfg["total_steps"])
+    if resume:
+        load_resume_state(model, optimizer, scheduler, run_dir, start_step)
 
     # read the tokenized cache (n_examples: only the first rows, for the mac test)
     train_set, val_set = read_cached_data(REPO_ROOT / cfg["data"]["cache"])
@@ -100,7 +108,7 @@ def train(config_path: str):
 
     # make batch yield object ("batches on tap") for the whole run
     n_epochs, steps_per_epoch = get_epoch_counts(len(train_loader), train_cfg["total_steps"], train_cfg["accumulation_steps"])
-    batches = yield_batch(n_epochs, train_loader, train_sampler)
+    batches = yield_batch(n_epochs, train_loader, train_sampler, start_step * train_cfg["accumulation_steps"])
 
     # validation exact match: the tokenizer, the training system message, the first rows of raw/val
     val_cfg = {**VAL_DEFAULTS, **cfg.get("validation", {})}
@@ -109,12 +117,13 @@ def train(config_path: str):
     system_message = read_system_message(cache_dir)
     val_items = load_xlam(cache_dir, "val")[: val_cfg["n_examples"]]
 
-    # step 0: the untrained model, the start of the validation curves
-    run_validation(model, 0, val_loader, val_items, tokenizer, system_message, val_cfg,
-                   train_cfg["autocast"], group["rank"], run_dir)
+    # step 0: the untrained model, the start of the validation curves (a resumed run already has it)
+    if not resume:
+        run_validation(model, 0, val_loader, val_items, tokenizer, system_message, val_cfg,
+                       train_cfg["autocast"], group["rank"], run_dir)
 
     step_times = []
-    for _ in range(train_cfg["total_steps"]):
+    for _ in range(start_step, train_cfg["total_steps"]):
         micro_batches = [next(batches) for _ in range(train_cfg["accumulation_steps"])]
         log = training_step(model, micro_batches, optimizer, scheduler, train_cfg["max_grad_norm"],
                             train_cfg["autocast"], group["world_size"])
@@ -126,7 +135,7 @@ def train(config_path: str):
             run_validation(model, step, val_loader, val_items, tokenizer, system_message, val_cfg,
                            train_cfg["autocast"], group["rank"], run_dir)
         if step % train_cfg["checkpoint_every"] == 0 or step == train_cfg["total_steps"]:
-            save_checkpoint(model, step, group["rank"], run_dir)
+            save_checkpoint(model, optimizer, scheduler, step, group["rank"], run_dir)
 
     close_group()
     if group["rank"] == 0:
@@ -137,5 +146,6 @@ def train(config_path: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="SFT on the tokenized xlam cache (single gpu, or ddp with torchrun)")
     parser.add_argument("config", help="a yaml file from configs/train/")
+    parser.add_argument("--resume", action="store_true", help="continue the run from its newest checkpoint in artifacts/runs/<run_name>/")
     args = parser.parse_args()
-    train(args.config)
+    train(args.config, args.resume)

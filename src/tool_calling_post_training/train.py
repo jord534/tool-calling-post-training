@@ -1,5 +1,6 @@
 import json
 import shutil
+import yaml
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -267,15 +268,94 @@ def run_validation(model, step: int, val_loader, val_items: list[dict], tokenize
     return record
 
 
-def save_checkpoint(model, step: int, rank: int, run_dir: Path):
-    # gpu 0 saves the fp32 weights of the unwrapped model (no "module." prefix); the others wait
+def save_checkpoint(model, optimizer, scheduler, step: int, rank: int, run_dir: Path):
+    # gpu 0 saves, the others wait:
+    #   checkpoints/step_<n>.pt         fp32 weights of the unwrapped model (no "module." prefix), kept for every checkpoint
+    #   checkpoints/resume_step_<n>.pt  optimizer, scheduler, step and random states: only the latest one is kept
+    # each file is written in full under a .tmp name, then renamed: never a half-written checkpoint
     if rank == 0:
         ckpt_dir = run_dir / "checkpoints"
         ckpt_dir.mkdir(exist_ok=True)
-        path = ckpt_dir / f"step_{step}.pt"
-        tmp_path = ckpt_dir / f"step_{step}.pt.tmp"  # written in full, then renamed: never a half-written checkpoint
-        torch.save(unwrap(model).state_dict(), tmp_path)
-        tmp_path.replace(path)
-        print(f"checkpoint saved: {path}")
+        save_atomic(unwrap(model).state_dict(), ckpt_dir / f"step_{step}.pt")
+        resume_state = {
+            "step": step,
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "random": {
+                "python": random.getstate(),
+                "numpy": np.random.get_state(),
+                "torch": torch.get_rng_state(),
+                "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+            },
+        }
+        save_atomic(resume_state, ckpt_dir / f"resume_step_{step}.pt")
+        for old in ckpt_dir.glob("resume_step_*.pt"):  # the optimizer state is 2x the weights: keep only the newest
+            if old.name != f"resume_step_{step}.pt":
+                old.unlink()
+        print(f"checkpoint saved: step {step}")
     wait_for_all()
+
+
+def save_atomic(obj, path: Path):
+    tmp_path = path.with_name(path.name + ".tmp")
+    torch.save(obj, tmp_path)
+    tmp_path.replace(path)
+
+
+def find_resume_step(run_dir: Path) -> int:
+    # the newest step with both its weights and its resume state
+    ckpt_dir = run_dir / "checkpoints"
+    steps = [int(p.stem.removeprefix("resume_step_")) for p in ckpt_dir.glob("resume_step_*.pt")]
+    steps = [n for n in steps if (ckpt_dir / f"step_{n}.pt").exists()]
+    if not steps:
+        raise FileNotFoundError(f"No checkpoint to resume from in {ckpt_dir}: needs step_<n>.pt and resume_step_<n>.pt")
+    return max(steps)
+
+
+def resume_run(cfg: dict, config_path: str, rank: int, runs_root: Path) -> tuple[Path, int]:
+    # the run folder of an interrupted run: same config, logs cut back to the checkpoint, the resume noted in run.json
+    run_dir = Path(runs_root) / cfg["run_name"]
+    if not run_dir.exists():
+        raise FileNotFoundError(f"{run_dir} does not exist: nothing to resume")
+    with open(run_dir / "config.yaml") as f:
+        saved_cfg = yaml.safe_load(f)
+    if saved_cfg != cfg:
+        raise ValueError(f"{config_path} differs from the config the run started with ({run_dir / 'config.yaml'}): a resumed run must use the same one")
+    step = find_resume_step(run_dir)
+    if rank == 0:
+        for name in ["log.jsonl", "val.jsonl"]:  # lines after the checkpoint were lost with the old instance: drop them
+            path = run_dir / name
+            if path.exists():
+                kept = [line for line in path.read_text().splitlines() if line.strip() and json.loads(line)["step"] <= step]
+                path.write_text("".join(line + "\n" for line in kept))
+        with open(run_dir / "run.json") as f:
+            manifest = json.load(f)
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(config_path).resolve().parent, capture_output=True, text=True).stdout.strip()
+        manifest.setdefault("resumes", []).append({"step": step, "at": datetime.now(timezone.utc).isoformat(), "commit": commit})
+        with open(run_dir / "run.json", "w") as f:
+            json.dump(manifest, f, indent=2)
+    wait_for_all()
+    return run_dir, step
+
+
+def load_resume_state(model, optimizer, scheduler, run_dir: Path, step: int):
+    # every gpu: weights, optimizer and scheduler as they were at the checkpoint
+    # weights before the first step only: ddp copies gpu 0's weights at wrap time, so all gpus load the same file
+    device = next(model.parameters()).device
+    weights = torch.load(run_dir / "checkpoints" / f"step_{step}.pt", map_location=device)
+    unwrap(model).load_state_dict(weights)
+    del weights
+    state = torch.load(run_dir / "checkpoints" / f"resume_step_{step}.pt", map_location=device, weights_only=False)  # our own file: it holds python random states
+    if state["step"] != step:
+        raise ValueError(f"resume_step_{step}.pt says step {state['step']}")
+    optimizer.load_state_dict(state["optimizer"])
+    scheduler.load_state_dict(state["scheduler"])
+    random.setstate(state["random"]["python"])
+    np.random.set_state(state["random"]["numpy"])
+    torch.set_rng_state(state["random"]["torch"].cpu())
+    if state["random"]["cuda"] is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all([s.cpu() for s in state["random"]["cuda"]])
+    if scheduler.last_epoch != step:
+        raise ValueError(f"scheduler at step {scheduler.last_epoch} after loading, expected {step}")
+    print(f"resumed from step {step}")
 ####

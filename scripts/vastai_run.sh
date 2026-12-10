@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # rents gpus on vast.ai, prepares the data, then runs one job, syncs the results to the mac, destroys the instance
 #   JOB=eval (default): 1 gpu with >= 80 GB (cheapest a100 or rtx pro 6000), evaluates MODELS -> eval/<model>/
-#   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included
+#   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included,
+#              copied to the mac at every check, so a lost instance only costs the steps since the last checkpoint
+#   JOB=train RESUME=1: uploads the newest checkpoint from the mac's artifacts/runs/<run_name>/ and continues the run
+#   HUB_REPO=<user>/<repo> (train): the instance itself uploads the run folder to that private hugging face repo as it goes
+#              (needs HF_WRITE_TOKEN); the mac then only copies the logs, and RESUME=1 downloads the checkpoint from the repo
 # any error (setup, data, job, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
 # usage, from the repo root on the mac:
 #   scripts/vastai_run.sh
 #   JOB=train CONFIG=configs/train/sft_xlam_s0_short.yaml FAILSAFE_MIN=45 scripts/vastai_run.sh
 #   JOB=train CONFIG=configs/train/sft_xlam_no_tool_s0.yaml DATA_CONFIG=configs/data/xlam_no_tool.yaml FAILSAFE_MIN=270 scripts/vastai_run.sh
+#   JOB=train RESUME=1 CONFIG=configs/train/sft_xlam_s0.yaml FAILSAFE_MIN=120 scripts/vastai_run.sh
+#   JOB=train HUB_REPO=jord534/tool-calling-checkpoints CONFIG=configs/train/sft_xlam_s0.yaml FAILSAFE_MIN=240 scripts/vastai_run.sh
 # before: HF_TOKEN exported, configs pushed to origin/BRANCH (the instance clones it)
 set -uo pipefail
 
@@ -18,6 +24,9 @@ DATA_CONFIG="${DATA_CONFIG:-configs/data/xlam.yaml}"  # train: the data config t
 BENCH_CONFIG="configs/eval/benchmarks.yaml"
 MODELS="${MODELS:-b0 ref}"    # eval only
 CONFIG="${CONFIG:-}"          # train only: a yaml from configs/train/
+RESUME="${RESUME:-}"          # train only: 1 = continue CONFIG's run from its newest checkpoint (on the mac, or in HUB_REPO)
+HUB_REPO="${HUB_REPO:-}"      # train only: private hf repo the instance uploads the run to; HF_WRITE_TOKEN must be exported
+HUB_TOKEN_FILE="/root/.hf_write_token"
 BATCH_SIZE="${BATCH_SIZE:-}"      # empty = generation.batch_size from the config
 TOKEN_BUDGET="${TOKEN_BUDGET-auto}"  # auto = fit the free gpu memory; a number = that budget; empty = BATCH_SIZE. same value for every model you compare
 # torch 2.15 ships cuda 13 libraries: the host driver must support cuda >= 13.0
@@ -44,6 +53,7 @@ BOOT_TIMEOUT_MIN=15
 SYNC_TIMEOUT_MIN=15  # uv sync longer than this = slow host: give up (then destroy)
 SETUP_LOG="/root/setup.out"  # outside the repo: it starts before the clone
 POLL_S="${POLL_S:-120}"
+UNREACHABLE_MIN="${UNREACHABLE_MIN:-30}"  # ssh down this long while vast still says "running": give up
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ####
 
@@ -79,7 +89,13 @@ sync_back() {
         # the run folder: config, run.json, log.jsonl, val.jsonl, and the checkpoints (5.4 GB each, finished ones only)
         if remote "test -d $REMOTE_DIR/artifacts/runs/$RUN_NAME" 2>/dev/null; then
             mkdir -p "$LOCAL_DIR/artifacts/runs/$RUN_NAME"
-            rsync -a -e "$rsh" --partial --exclude='*.tmp' "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
+            # no --partial: rsync writes to a temporary name and renames when complete, so the mac never holds half a checkpoint
+            if [ -n "$HUB_REPO" ]; then  # the checkpoints are in the hub repo: the mac only takes the logs
+                rsync -a -e "$rsh" --exclude='*.tmp' --exclude='checkpoints/' "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
+            else
+                rsync -a -e "$rsh" --exclude='*.tmp' "$src/artifacts/runs/$RUN_NAME/" "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" || ok=1
+            fi
+            prune_resume_states "$LOCAL_DIR/artifacts/runs/$RUN_NAME"
         fi
         return $ok
     fi
@@ -90,6 +106,50 @@ sync_back() {
     done
     return $ok
 }
+####
+
+#### CHECKPOINTS ON THE MAC: step_<n>.pt (weights, all kept) + resume_step_<n>.pt (optimizer, only the newest is needed)
+latest_resume_step() {
+    # the newest step with both files in run folder $1, empty if none
+    local f n best=""
+    for f in "$1"/checkpoints/resume_step_*.pt; do
+        [ -e "$f" ] || continue
+        n="${f##*resume_step_}"; n="${n%.pt}"
+        [ -f "$1/checkpoints/step_$n.pt" ] || continue
+        if [ -z "$best" ] || [ "$n" -gt "$best" ]; then best="$n"; fi
+    done
+    echo "$best"
+}
+prune_resume_states() {
+    # 10.8 GB each: delete those older than the newest complete one (a newer one whose weights are still coming stays)
+    local keep f n
+    keep="$(latest_resume_step "$1")"
+    [ -n "$keep" ] || return 0
+    for f in "$1"/checkpoints/resume_step_*.pt; do
+        [ -e "$f" ] || continue
+        n="${f##*resume_step_}"; n="${n%.pt}"
+        [ "$n" -lt "$keep" ] && rm -f "$f"
+    done
+    return 0
+}
+hub_latest_resume_step() {
+    # the newest step with both files in HUB_REPO/<run_name>/checkpoints, empty if none (or no such folder)
+    curl -s -H "Authorization: Bearer $HF_WRITE_TOKEN" "https://huggingface.co/api/models/$HUB_REPO/tree/main/$RUN_NAME/checkpoints" \
+        | python3 -c "
+import json, sys
+try:
+    names = {f['path'].split('/')[-1] for f in json.load(sys.stdin)}
+except Exception:
+    names = set()
+steps = [int(n[12:-3]) for n in names if n.startswith('resume_step_') and n.endswith('.pt')]
+steps = [s for s in steps if f'step_{s}.pt' in names]
+print(max(steps) if steps else '')"
+}
+hub_run_exists() {
+    curl -s -H "Authorization: Bearer $HF_WRITE_TOKEN" "https://huggingface.co/api/models/$HUB_REPO/tree/main/$RUN_NAME" \
+        | python3 -c "import json, sys; d = json.load(sys.stdin); print('yes' if isinstance(d, list) and d else '')" 2>/dev/null
+}
+vast_status() { vastai show instance "$(get id)" --raw 2>/dev/null | json "d.get('actual_status') or 'unknown'" 2>/dev/null || echo unknown; }
 ####
 
 #### DESTROY, checked until the instance is gone
@@ -123,6 +183,10 @@ finish() {
             sleep 10
         done
     fi
+    if [ -n "$(get id)" ]; then
+        mkdir -p "$LOCAL_DIR/$(get out)"
+        vastai logs "$(get id)" > "$LOCAL_DIR/$(get out)/vast_instance.log" 2>&1  # what the host saw: a crash, a restart
+    fi
     destroy
     say "log: $LOG"
     return 0
@@ -153,7 +217,26 @@ if [ "$JOB" = train ]; then
     CACHE="$(sed -n 's/^ *cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$CONFIG")"
     RUN_NAME="$(sed -n 's/^run_name: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$CONFIG")"
     [ -n "$RUN_NAME" ] || { say "no run_name in $CONFIG"; exit 1; }
-    [ -e "$LOCAL_DIR/artifacts/runs/$RUN_NAME" ] && { say "artifacts/runs/$RUN_NAME already exists on the mac: change run_name or move it away"; exit 1; }
+    if [ -n "$HUB_REPO" ]; then
+        [ -n "${HF_WRITE_TOKEN:-}" ] || { say "HUB_REPO needs HF_WRITE_TOKEN: a token with write access to $HUB_REPO"; exit 1; }
+        code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $HF_WRITE_TOKEN" "https://huggingface.co/api/models/$HUB_REPO")"
+        [ "$code" = 200 ] || { say "$HUB_REPO not reachable with HF_WRITE_TOKEN (http $code): create the private repo first"; exit 1; }
+        git -C "$LOCAL_DIR" cat-file -e "origin/$BRANCH:scripts/hub_sync.py" 2>/dev/null || { say "scripts/hub_sync.py is not pushed to origin/$BRANCH"; exit 1; }
+    fi
+    if [ -n "$RESUME" ] && [ -n "$HUB_REPO" ]; then
+        RESUME_STEP="$(hub_latest_resume_step)"
+        [ -n "$RESUME_STEP" ] || { say "RESUME=1 but $HUB_REPO has no step_<n>.pt + resume_step_<n>.pt pair under $RUN_NAME/checkpoints"; exit 1; }
+        say "will resume $RUN_NAME from step $RESUME_STEP, downloaded from $HUB_REPO"
+    elif [ -n "$RESUME" ]; then
+        RESUME_STEP="$(latest_resume_step "$LOCAL_DIR/artifacts/runs/$RUN_NAME")"
+        [ -n "$RESUME_STEP" ] || { say "RESUME=1 but artifacts/runs/$RUN_NAME has no step_<n>.pt + resume_step_<n>.pt pair"; exit 1; }
+        say "will resume $RUN_NAME from step $RESUME_STEP"
+    else
+        [ -e "$LOCAL_DIR/artifacts/runs/$RUN_NAME" ] && { say "artifacts/runs/$RUN_NAME already exists on the mac: change run_name, move it away, or RESUME=1"; exit 1; }
+        if [ -n "$HUB_REPO" ] && [ -n "$(hub_run_exists)" ]; then
+            say "$RUN_NAME already exists in $HUB_REPO: change run_name, delete it there, or RESUME=1"; exit 1
+        fi
+    fi
 else
     CACHE="$(sed -n 's/^xlam_cache: *\([^ #]*\).*/\1/p' "$LOCAL_DIR/$BENCH_CONFIG")"
     RUN_NAME=""
@@ -213,7 +296,7 @@ echo "${url%:*}" > "$STATE/host"
 echo "${url##*:}" > "$STATE/port"
 say "to watch: ssh -i $KEY -p $(get port) root@$(get host)"
 if [ "$JOB" = train ]; then
-    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,train}.out"
+    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,pull,train,hub}.out"
 else
     say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
 fi
@@ -226,6 +309,11 @@ done
 #### HF TOKEN: through ssh stdin into the file huggingface_hub reads, never on a command line
 printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && cat > ~/.cache/huggingface/token' \
     || { say "could not write the hf token"; exit 1; }
+####
+
+if [ -n "$HUB_REPO" ]; then
+    printf '%s' "$HF_WRITE_TOKEN" | remote "umask 077 && cat > $HUB_TOKEN_FILE" || { say "could not write the hf write token"; exit 1; }
+fi
 ####
 
 #### SET UP THE INSTANCE: tools, clone, packages, gpu check; stops at the first error (then finish destroys)
@@ -261,12 +349,25 @@ SETUP
 say "setup done at +$(minutes) min: $(remote "head -1 $REMOTE_DIR/$OUT/gpu.txt" 2>/dev/null)"
 ####
 
+#### RESUME: upload the run folder with only the checkpoint to continue from (about 16 GB)
+if [ -n "$RESUME" ] && [ -z "$HUB_REPO" ]; then
+    say "uploading artifacts/runs/$RUN_NAME at step $RESUME_STEP"
+    remote "mkdir -p $REMOTE_DIR/artifacts/runs/$RUN_NAME" || { say "upload failed"; exit 1; }
+    rsync -a -e "ssh $SSH_OPTS -p $(get port)" \
+        --include='checkpoints/' --include="checkpoints/step_$RESUME_STEP.pt" --include="checkpoints/resume_step_$RESUME_STEP.pt" \
+        --exclude='checkpoints/*' --exclude='*.tmp' \
+        "$LOCAL_DIR/artifacts/runs/$RUN_NAME/" "root@$(get host):$REMOTE_DIR/artifacts/runs/$RUN_NAME/" \
+        || { say "upload failed"; exit 1; }
+    say "upload done at +$(minutes) min"
+fi
+####
+
 #### RUN in tmux (survives ssh drops): data, then the job's commands; stops at the first error
 # STAGE = what runs now, FAILED = what broke, DONE = all finished
-{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS; cat <<'LAUNCH'; } | remote bash -s
+{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE; cat <<'LAUNCH'; } | remote bash -s
 set -euo pipefail
 cd "$REMOTE_DIR"
-declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS > "$OUT/env.sh"
+declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE > "$OUT/env.sh"
 cat > "$OUT/run.sh" <<'RUN'
 source "$(dirname "$0")/env.sh"
 export PATH="$HOME/.local/bin:$PATH"
@@ -280,7 +381,22 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # less memory lost to f
 step prepare uv run python scripts/prepare_xlam.py "$DATA_CONFIG"
 [ -f "$CACHE/manifest.json" ] || { echo "prepare built something else than $CACHE" > "$OUT/FAILED"; exit 1; }
 if [ "$JOB" = train ]; then
-    step train uv run torchrun --standalone --nproc_per_node="$NUM_GPUS" scripts/training_pipeline.py "$CONFIG"
+    RUN_DIR="artifacts/runs/$RUN_NAME"
+    if [ -n "$HUB_REPO" ]; then
+        # resume: the logs and the newest checkpoint from the repo; then the pusher uploads new files while training runs
+        [ -n "$RESUME" ] && step pull uv run python scripts/hub_sync.py pull "$RUN_NAME" "$HUB_REPO" "$RUN_DIR" --token-file "$HUB_TOKEN_FILE"
+        uv run python scripts/hub_sync.py push "$RUN_DIR" "$HUB_REPO" --token-file "$HUB_TOKEN_FILE" --until "$OUT/TRAIN_END" > "$OUT/hub.out" 2>&1 &
+        pusher=$!
+    fi
+    echo train > "$OUT/STAGE"
+    uv run torchrun --standalone --nproc_per_node="$NUM_GPUS" scripts/training_pipeline.py "$CONFIG" ${RESUME:+--resume} > "$OUT/train.out" 2>&1
+    code=$?
+    if [ -n "$HUB_REPO" ]; then
+        echo hub > "$OUT/STAGE"  # the last upload pass, failed run or not: what was trained is kept
+        touch "$OUT/TRAIN_END"
+        wait "$pusher"
+    fi
+    [ "$code" -eq 0 ] || { echo "train exit $code" > "$OUT/FAILED"; exit 1; }
 else
     step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
     for m in $MODELS; do
@@ -295,8 +411,10 @@ LAUNCH
 if [ "$JOB" = train ]; then say "running: data, then torchrun on $CONFIG"; else say "running: data, benchmarks, then $MODELS"; fi
 ####
 
-#### WATCH: stop when DONE or FAILED, or when ssh fails 5 polls in a row
+#### WATCH: stop when DONE or FAILED; train: copy the run folder at every check
+# ssh down: ask vast; stop if the instance isn't running anymore, or after UNREACHABLE_MIN while it says running
 fails=0
+last_ckpt=""
 result=""
 while :; do
     sleep "$POLL_S" & wait $!
@@ -311,10 +429,17 @@ while :; do
         # tqdm rewrites its line with \r: keep the last version
         last="$(remote "tail -c 400 $REMOTE_DIR/$OUT/$stage.out 2>/dev/null | tr '\r' '\n' | grep -v '^\s*$' | tail -1" 2>/dev/null)"
         say "+$(minutes) min | $stage | ${last:0:160}"
+        if [ "$JOB" = train ]; then
+            sync_back >/dev/null 2>&1 || say "copy to the mac failed this time, retrying at the next check"
+            if [ -n "$HUB_REPO" ]; then ckpt="$(hub_latest_resume_step)"; where="in $HUB_REPO"; else ckpt="$(latest_resume_step "$LOCAL_DIR/artifacts/runs/$RUN_NAME")"; where="on the mac"; fi
+            if [ -n "$ckpt" ] && [ "$ckpt" != "$last_ckpt" ]; then say "$where: checkpoint of step $ckpt, ready to resume from"; last_ckpt="$ckpt"; fi
+        fi
     else
         fails=$((fails + 1))
-        say "ssh failed ($fails/5)"
-        [ $fails -ge 5 ] && { say "instance unreachable"; break; }
+        status="$(vast_status)"
+        say "ssh failed ($fails), vast says: $status"
+        [ "$status" = running ] || { say "!!! the instance is $status: giving up"; break; }
+        [ $((fails * POLL_S)) -ge $((UNREACHABLE_MIN * 60)) ] && { say "!!! no ssh for $UNREACHABLE_MIN min although vast says running: giving up"; break; }
     fi
 done
 ####
@@ -324,6 +449,10 @@ done
 finish
 stop_failsafe
 if [ "$JOB" = train ]; then RESULTS="artifacts/runs/$RUN_NAME/"; else RESULTS="eval/"; fi
+if [ "$JOB" = train ] && [ "$result" != ok ]; then
+    if [ -n "$HUB_REPO" ]; then ckpt="$(hub_latest_resume_step)"; else ckpt="$(latest_resume_step "$LOCAL_DIR/artifacts/runs/$RUN_NAME")"; fi
+    [ -n "$ckpt" ] && say "to continue from step $ckpt: JOB=train RESUME=1 ${HUB_REPO:+HUB_REPO=$HUB_REPO }CONFIG=$CONFIG DATA_CONFIG=$DATA_CONFIG scripts/vastai_run.sh"
+fi
 say "done in $(minutes) min, results in $RESULTS and $OUT/"
 [ "$result" = ok ]
 ####

@@ -80,10 +80,16 @@ def get_sampler_loader(dataset: Dataset, seed: int, micro_batch_size: int, fn: C
     return sampler, loader
 
 
-def yield_batch(n_epochs:int, data_loader: DataLoader, data_sampler: DistributedSampler):
-     for epoch in range(n_epochs):
-          data_sampler.set_epoch(epoch)
-          yield from data_loader
+def yield_batch(n_epochs:int, data_loader: DataLoader, data_sampler: DistributedSampler, start_micro_batch: int = 0):
+    # micro-batches for the whole run, epoch after epoch; a resumed run starts where the last one stopped
+    # the order of an epoch only depends on the seed and the epoch number, so skipping start_micro_batch gives the same stream
+    first_epoch, skip = divmod(start_micro_batch, len(data_loader))
+    for epoch in range(first_epoch, n_epochs):
+        data_sampler.set_epoch(epoch)
+        batches = iter(data_loader)
+        if epoch == first_epoch and skip:
+            batches = itertools.islice(batches, skip, None)  # skips the micro-batches already trained on
+        yield from batches
           
 
 
