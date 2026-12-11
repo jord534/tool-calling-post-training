@@ -332,6 +332,7 @@ def resume_run(cfg: dict, config_path: str, rank: int, runs_root: Path) -> tuple
             manifest = json.load(f)
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(config_path).resolve().parent, capture_output=True, text=True).stdout.strip()
         manifest.setdefault("resumes", []).append({"step": step, "at": datetime.now(timezone.utc).isoformat(), "commit": commit})
+        clear_stop_files(run_dir)
         with open(run_dir / "run.json", "w") as f:
             json.dump(manifest, f, indent=2)
     wait_for_all()
@@ -358,4 +359,31 @@ def load_resume_state(model, optimizer, scheduler, run_dir: Path, step: int):
     if scheduler.last_epoch != step:
         raise ValueError(f"scheduler at step {scheduler.last_epoch} after loading, expected {step}")
     print(f"resumed from step {step}")
+####
+
+
+#### EARLY STOP ON REQUEST (low vast balance)
+STOP_REQUEST = "STOP_REQUESTED"  # written in the run folder by the watchdog or the mac, with the reason
+STOPPED = "STOPPED"              # written by the training once it saved and stopped
+
+
+def stop_requested(run_dir: Path) -> bool:
+    # every gpu checks the file, then they agree: if one gpu stopped a step before the other, the other would hang
+    device = torch.device("cuda", torch.cuda.current_device()) if torch.cuda.is_available() else torch.device("cpu")
+    asked = 1 if (run_dir / STOP_REQUEST).exists() else 0
+    return max_accross_gpus(asked, device) > 0
+
+
+def mark_stopped(run_dir: Path, step: int, rank: int):
+    if rank == 0:
+        reason = (run_dir / STOP_REQUEST).read_text().strip() if (run_dir / STOP_REQUEST).exists() else "asked"
+        (run_dir / STOPPED).write_text(f"stopped at step {step}: {reason}\n")
+        print(f"stopped early at step {step}: {reason}")
+    wait_for_all()
+
+
+def clear_stop_files(run_dir: Path):
+    # a resumed run must not stop again on the old request
+    for name in [STOP_REQUEST, STOPPED]:
+        (run_dir / name).unlink(missing_ok=True)
 ####

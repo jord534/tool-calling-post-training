@@ -30,6 +30,8 @@ from tool_calling_post_training.train import (
     save_checkpoint,
     resume_run,
     load_resume_state,
+    stop_requested,
+    mark_stopped,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -134,8 +136,16 @@ def train(config_path: str, resume: bool = False):
         if step % train_cfg["eval_every"] == 0 or step == train_cfg["total_steps"]:
             run_validation(model, step, val_loader, val_items, tokenizer, system_message, val_cfg,
                            train_cfg["autocast"], group["rank"], run_dir)
-        if step % train_cfg["checkpoint_every"] == 0 or step == train_cfg["total_steps"]:
+        saved = step % train_cfg["checkpoint_every"] == 0 or step == train_cfg["total_steps"]
+        if saved:
             save_checkpoint(model, optimizer, scheduler, step, group["rank"], run_dir)
+
+        # low balance: save now (unless just done), then stop; RESUME=1 continues from here
+        if step < train_cfg["total_steps"] and stop_requested(run_dir):
+            if not saved:
+                save_checkpoint(model, optimizer, scheduler, step, group["rank"], run_dir)
+            mark_stopped(run_dir, step, group["rank"])
+            break
 
     close_group()
     if group["rank"] == 0:

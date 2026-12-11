@@ -4,8 +4,11 @@
 #   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included,
 #              copied to the mac at every check, so a lost instance only costs the steps since the last checkpoint
 #   JOB=train RESUME=1: uploads the newest checkpoint from the mac's artifacts/runs/<run_name>/ and continues the run
-#   HUB_REPO=<user>/<repo> (train): the instance itself uploads the run folder to that private hugging face repo as it goes
-#              (needs HF_WRITE_TOKEN); the mac then only copies the logs, and RESUME=1 downloads the checkpoint from the repo
+#   HUB_REPO=<user>/<repo> (train): the instance itself uploads the run folder and its own logs to that private hugging
+#              face repo as it goes (needs HF_WRITE_TOKEN); the mac then only copies the logs, RESUME=1 downloads from the repo,
+#              and the instance no longer needs the mac: it destroys itself GRACE_MIN after the run ends, or at FAILSAFE_MIN
+# train: vast balance watched (instance watchdog + mac): when it only covers SAVE_MARGIN_MIN more, the run saves a checkpoint
+#        and stops (then, with HUB_REPO, the instance destroys itself); top up, then RESUME=1
 # any error (setup, data, job, ssh lost, FAILSAFE_MIN reached, ctrl-c) -> sync what exists, then destroy
 # a closed terminal window or a mac restart only detaches: the instance keeps running, ATTACH=<id> watches it again
 # usage, from the repo root on the mac:
@@ -57,6 +60,9 @@ SYNC_TIMEOUT_MIN=15  # uv sync longer than this = slow host: give up (then destr
 SETUP_LOG="/root/setup.out"  # outside the repo: it starts before the clone
 POLL_S="${POLL_S:-120}"
 UNREACHABLE_MIN="${UNREACHABLE_MIN:-30}"  # ssh down this long while vast still says "running": give up
+GRACE_MIN="${GRACE_MIN:-15}"  # HUB_REPO: after the run ends, the instance waits this long for the mac, then destroys itself
+SAVE_MARGIN_MIN="${SAVE_MARGIN_MIN:-20}"  # train: balance covering less than this many minutes -> save and stop
+END_MIN=10                    # train: last validation, checkpoint and upload, added to the remaining-time estimate
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ####
 
@@ -152,7 +158,36 @@ hub_run_exists() {
     curl -s -H "Authorization: Bearer $HF_WRITE_TOKEN" "https://huggingface.co/api/models/$HUB_REPO/tree/main/$RUN_NAME" \
         | python3 -c "import json, sys; d = json.load(sys.stdin); print('yes' if isinstance(d, list) and d else '')" 2>/dev/null
 }
-vast_status() { vastai show instance "$(get id)" --raw 2>/dev/null | json "d.get('actual_status') or 'unknown'" 2>/dev/null || echo unknown; }
+vast_status() {
+    # the instance's status; "gone" = vast answers and the instance isn't listed; "unknown" = vast not reachable
+    local all
+    all="$(vastai show instances --raw 2>/dev/null)" || { echo unknown; return; }
+    echo "$all" | json "next((i.get('actual_status') or 'unknown' for i in d if str(i['id']) == '$(get id)'), 'gone')" 2>/dev/null || echo unknown
+}
+####
+
+#### BALANCE
+vast_credit() { vastai show user --raw 2>/dev/null | json "d.get('credit', '')" 2>/dev/null; }
+minutes_covered() { python3 -c "print(int(float('$1') / float('$2') * 60))" 2>/dev/null; }  # credit $, rate $/h
+budget_check() {
+    # every check: how long the balance lasts against what the run still needs; too little -> ask the run to save and stop
+    local credit rate covers remaining
+    credit="$(vast_credit)"
+    rate="$(vastai show instances --raw 2>/dev/null | json "next((i.get('dph_total') for i in d if str(i['id']) == '$(get id)'), '')" 2>/dev/null)"
+    covers="$(minutes_covered "$credit" "$rate")"
+    [ -n "$covers" ] || return 0
+    remaining="$(remote "cat $REMOTE_DIR/$(get out)/remaining_min 2>/dev/null")"
+    if [ -n "$remaining" ]; then
+        if [ "$covers" -gt "$remaining" ]; then verdict="enough"; else verdict="NOT ENOUGH: it will save and stop at ~$SAVE_MARGIN_MIN min left"; fi
+        say "balance \$$credit at \$$rate/h covers ~$covers min; the run needs ~$remaining min: $verdict"
+    else
+        say "balance \$$credit at \$$rate/h covers ~$covers min"
+    fi
+    if [ "$covers" -lt "$SAVE_MARGIN_MIN" ]; then
+        remote "cd $REMOTE_DIR/artifacts/runs/$RUN_NAME && { test -f STOP_REQUESTED || echo 'low vast balance: \$$credit, ~$covers min left (seen by the mac)' > STOP_REQUESTED; }" \
+            && say "!!! low balance: asked the run to save a checkpoint and stop"
+    fi
+}
 ####
 
 #### DESTROY, checked until the instance is gone
@@ -205,8 +240,12 @@ detach() {
     [ -n "$(get id)" ] || return 0         # nothing rented yet
     mkdir "$STATE/detached" 2>/dev/null || return 0
     stop_failsafe
-    say "!!! detached: instance $(get id) keeps running and billing, with no failsafe until you attach again:"
-    say "    $(attach_command)"
+    if [ -n "$HUB_REPO" ]; then
+        say "!!! detached: instance $(get id) keeps running; it uploads to $HUB_REPO and destroys itself $GRACE_MIN min after the run ends"
+    else
+        say "!!! detached: instance $(get id) keeps running and billing, with no failsafe until you attach again:"
+    fi
+    say "    to watch it again: $(attach_command)"
 }
 # ctrl-c = stop on purpose: sync + destroy
 trap 'finish; stop_failsafe; exit 130' INT
@@ -285,6 +324,14 @@ if [ -z "$OFFER" ]; then
     OFFER="$(echo "$offers" | json "' '.join(str(o['id']) for o in $keep)")"
     [ -n "$OFFER" ] || { say "no offer matches"; exit 1; }
     echo "$offers" | json "'\n'.join(f\"  {o['id']}  {o['gpu_name']}  {o['gpu_ram']/1024:.0f} GB  \${o['dph_total']:.3f}/h\" for o in $keep)"
+    rate="$(echo "$offers" | json "$keep[0]['dph_total']")"
+    credit="$(vast_credit)"
+    covers="$(minutes_covered "$credit" "$rate")"
+    if [ -n "$covers" ]; then
+        say "balance \$$credit covers ~$covers min at \$$rate/h (FAILSAFE_MIN $FAILSAFE_MIN)"
+        [ "$covers" -ge $((SAVE_MARGIN_MIN + 30)) ] || { say "!!! balance too low to start: top up on cloud.vast.ai"; exit 1; }
+        [ "$covers" -ge "$FAILSAFE_MIN" ] || say "!!! the balance may run out before the run ends: it will save and stop at ~$SAVE_MARGIN_MIN min left"
+    fi
 fi
 for offer in $OFFER; do
     out="$(vastai create instance "$offer" --image "$IMAGE" --disk $DISK --ssh --direct --label "$LABEL" --raw 2>&1)"
@@ -326,7 +373,7 @@ echo "${url%:*}" > "$STATE/host"
 echo "${url##*:}" > "$STATE/port"
 say "to watch: ssh -i $KEY -p $(get port) root@$(get host)"
 if [ "$JOB" = train ]; then
-    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,pull,train,hub}.out"
+    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,pull,train,hub,watchdog}.out"
 else
     say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
 fi
@@ -350,7 +397,7 @@ fi
 #### SET UP THE INSTANCE: tools, clone, packages, gpu check; stops at the first error (then finish destroys)
 say "setting up"
 OUT="$(get out)"
-{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT SETUP_LOG SYNC_TIMEOUT_MIN NUM_GPUS; cat <<'SETUP'; } | remote bash -s
+{ remote_vars REPO_URL BRANCH REMOTE_DIR OUT SETUP_LOG SYNC_TIMEOUT_MIN NUM_GPUS HUB_REPO; cat <<'SETUP'; } | remote bash -s
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 exec > >(tee -a "$SETUP_LOG") 2>&1  # shown on the mac and written on the instance
@@ -375,6 +422,14 @@ timeout "${SYNC_TIMEOUT_MIN}m" uv sync --locked || { step "uv sync failed or too
 step "checking the gpu"
 uv run python -c "import torch; n = torch.cuda.device_count(); assert n == $NUM_GPUS, f'expected $NUM_GPUS gpus, found {n}'; print(torch.__version__, torch.version.cuda, n, 'x', torch.cuda.get_device_name(0))" | tee "$OUT/gpu.txt"
 { nvidia-smi; nvidia-smi topo -m; } >> "$OUT/gpu.txt"  # topo: NV# between the gpus = nvlink
+if [ -n "$HUB_REPO" ]; then
+    # the watchdog destroys this instance with vast's per-instance key; check it works before paying for a run
+    step "checking the instance can destroy itself"
+    CONTAINER_ID="$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^CONTAINER_ID=//p')"
+    CONTAINER_API_KEY="$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^CONTAINER_API_KEY=//p')"
+    [ -n "$CONTAINER_ID" ] && [ -n "$CONTAINER_API_KEY" ] || { step "no CONTAINER_ID / CONTAINER_API_KEY in the container's environment"; exit 1; }
+    uvx vastai show instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY" --raw > /dev/null || { step "the per-instance vast key doesn't work"; exit 1; }
+fi
 SETUP
 [ $? -eq 0 ] || { say "setup failed"; exit 1; }
 say "setup done at +$(minutes) min: $(remote "head -1 $REMOTE_DIR/$OUT/gpu.txt" 2>/dev/null)"
@@ -395,10 +450,12 @@ fi
 
 #### RUN in tmux (survives ssh drops): data, then the job's commands; stops at the first error
 # STAGE = what runs now, FAILED = what broke, DONE = all finished
-{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE; cat <<'LAUNCH'; } | remote bash -s
+{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN; cat <<'LAUNCH'; } | remote bash -s
 set -euo pipefail
 cd "$REMOTE_DIR"
-declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE > "$OUT/env.sh"
+declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN > "$OUT/env.sh"
+cp "$SETUP_LOG" "$OUT/setup.out" 2>/dev/null || true  # so it reaches the hub repo with the other logs
+[ -n "$RUN_NAME" ] && rm -f "artifacts/runs/$RUN_NAME/STOP_REQUESTED" "artifacts/runs/$RUN_NAME/STOPPED"  # a resumed run starts clean
 cat > "$OUT/run.sh" <<'RUN'
 source "$(dirname "$0")/env.sh"
 export PATH="$HOME/.local/bin:$PATH"
@@ -416,7 +473,8 @@ if [ "$JOB" = train ]; then
     if [ -n "$HUB_REPO" ]; then
         # resume: the logs and the newest checkpoint from the repo; then the pusher uploads new files while training runs
         [ -n "$RESUME" ] && step pull uv run python scripts/hub_sync.py pull "$RUN_NAME" "$HUB_REPO" "$RUN_DIR" --token-file "$HUB_TOKEN_FILE"
-        uv run python scripts/hub_sync.py push "$RUN_DIR" "$HUB_REPO" --token-file "$HUB_TOKEN_FILE" --until "$OUT/TRAIN_END" > "$OUT/hub.out" 2>&1 &
+        uv run python scripts/hub_sync.py push "$RUN_DIR" "$HUB_REPO" --token-file "$HUB_TOKEN_FILE" --until "$OUT/TRAIN_END" \
+            --extra-dir "$OUT" --extra-name "instance_$(basename "$OUT" | sed 's/.*_//')" > "$OUT/hub.out" 2>&1 &
         pusher=$!
     fi
     echo train > "$OUT/STAGE"
@@ -428,6 +486,7 @@ if [ "$JOB" = train ]; then
         wait "$pusher"
     fi
     [ "$code" -eq 0 ] || { echo "train exit $code" > "$OUT/FAILED"; exit 1; }
+    [ -f "$RUN_DIR/STOPPED" ] && { cat "$RUN_DIR/STOPPED" > "$OUT/FAILED"; exit 1; }  # saved and stopped on request: resume later
 else
     step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
     for m in $MODELS; do
@@ -436,7 +495,83 @@ else
 fi
 touch "$OUT/DONE"
 RUN
+cat > "$OUT/watchdog.sh" <<'WATCHDOG'
+# train runs: watches time and money on the instance itself, so none of this needs the mac
+#   remaining_min: steps left x measured time per step (validations and checkpoints included) + END_MIN
+#   balance: every 5 min; covering less than SAVE_MARGIN_MIN -> STOP_REQUESTED: the run saves a checkpoint and stops
+#   HUB_REPO only (the checkpoints are safe there), the instance destroys itself:
+#     GRACE_MIN after DONE or FAILED (1 min after a low-balance stop), if the mac didn't do it first
+#     FAILSAFE_MIN after launch: last upload pass (at most 10 min), then destroy, whatever the run is doing
+source "$(dirname "$0")/env.sh"
+cd "$REMOTE_DIR"
+PROC1_ENV="${PROC1_ENV:-/proc/1/environ}"  # vast's variables live in the container's first process, not in ssh sessions
+CONTAINER_ID="$(tr '\0' '\n' < "$PROC1_ENV" | sed -n 's/^CONTAINER_ID=//p')"
+CONTAINER_API_KEY="$(tr '\0' '\n' < "$PROC1_ENV" | sed -n 's/^CONTAINER_API_KEY=//p')"
+export PATH="$HOME/.local/bin:$PATH"
+RUN_DIR="artifacts/runs/$RUN_NAME"
+TOTAL="$(sed -n 's/^ *total_steps: *\([0-9]*\).*/\1/p' "$CONFIG" | head -1)"
+say() { echo "[$(date +%H:%M:%S)] $*"; }
+vast() { uvx vastai "$@" --api-key "$CONTAINER_API_KEY" --raw 2>/dev/null; }
+json_num() { sed -n "s/.*\"$1\": *\([-0-9.e]*\).*/\1/p" | head -1; }  # a number field from vast's json
+destroy_self() {
+    [ -n "$HUB_REPO" ] || { say "not destroying: without HUB_REPO the checkpoints are only here, the mac must collect them"; return; }
+    say "destroying this instance: $1"
+    for try in 1 2 3 4 5; do
+        vast destroy instance "$CONTAINER_ID" > /dev/null && return
+        sleep 30
+    done
+}
+deadline=$(( $(date +%s) + FAILSAFE_MIN * 60 ))
+say "watching: $TOTAL steps; ${HUB_REPO:+destroy $GRACE_MIN min after the run ends, or at $(date -d @$deadline +%H:%M); }save and stop when the balance covers < $SAVE_MARGIN_MIN min"
+s0=""; t0=""; last_balance=0; low=""; warned=""
+while :; do
+    now=$(date +%s)
+    # time left, from the measured pace since this watchdog started
+    step="$(tail -n 1 "$RUN_DIR/log.jsonl" 2>/dev/null | sed -n 's/.*"step": \([0-9]*\).*/\1/p')"
+    if [ -n "$step" ]; then
+        if [ -z "$s0" ]; then s0=$step; t0=$now; fi
+        if [ "$step" -gt "$s0" ]; then
+            echo $(( (TOTAL - step) * (now - t0) / (step - s0) / 60 + END_MIN )) > "$OUT/remaining_min"
+        fi
+    fi
+    # money left, every 5 min
+    if [ $((now - last_balance)) -ge 300 ] && [ -z "$low" ]; then
+        last_balance=$now
+        credit="$(vast show user | json_num credit)"
+        rate="$(vast show instance "$CONTAINER_ID" | json_num dph_total)"
+        if [ -n "$credit" ] && [ -n "$rate" ]; then
+            covers="$(awk -v c="$credit" -v r="$rate" 'BEGIN { printf "%d", c / r * 60 }')"
+            remaining="$(cat "$OUT/remaining_min" 2>/dev/null)"
+            say "balance \$$credit at \$$rate/h covers ~$covers min; the run needs ~${remaining:-?} min"
+            echo "$covers" > "$OUT/covers_min"
+            if [ "$covers" -lt "$SAVE_MARGIN_MIN" ] && [ ! -f "$OUT/DONE" ] && [ ! -f "$OUT/FAILED" ]; then
+                [ -f "$RUN_DIR/STOP_REQUESTED" ] || echo "low vast balance: \$$credit, ~$covers min left" > "$RUN_DIR/STOP_REQUESTED"
+                say "low balance: asked the run to save a checkpoint and stop"
+                low=1
+            fi
+        elif [ -z "$warned" ]; then
+            say "balance not readable with the per-instance key: only the mac watches it"
+            warned=1
+        fi
+    fi
+    [ -f "$RUN_DIR/STOP_REQUESTED" ] && low=1  # the mac may have asked too
+    # the end of the run
+    if [ -f "$OUT/DONE" ] || [ -f "$OUT/FAILED" ]; then
+        if [ -n "$low" ]; then sleep 60; destroy_self "stopped for low balance, checkpoint uploaded"
+        else sleep $((GRACE_MIN * 60)); destroy_self "the run ended $GRACE_MIN min ago and the mac didn't destroy the instance"; fi
+        exit 0
+    fi
+    if [ "$now" -ge "$deadline" ]; then
+        touch "$OUT/TRAIN_END"  # the uploader makes its last pass
+        for i in $(seq 60); do grep -q "last pass done" "$OUT/hub.out" 2>/dev/null && break; sleep 10; done
+        destroy_self "failsafe: $FAILSAFE_MIN min"
+        exit 0
+    fi
+    sleep 30
+done
+WATCHDOG
 tmux new -d -s eval "bash $OUT/run.sh"
+if [ "$JOB" = train ]; then tmux new -d -s watchdog "bash $OUT/watchdog.sh > $OUT/watchdog.out 2>&1"; fi
 LAUNCH
 [ $? -eq 0 ] || { say "launch failed"; exit 1; }
 if [ "$JOB" = train ]; then say "running: data, then torchrun on $CONFIG"; else say "running: data, benchmarks, then $MODELS"; fi
@@ -464,6 +599,7 @@ while :; do
         last="$(remote "tail -c 400 $REMOTE_DIR/$OUT/$stage.out 2>/dev/null | tr '\r' '\n' | grep -v '^\s*$' | tail -1" 2>/dev/null)"
         say "+$(minutes) min | $stage | ${last:0:160}"
         if [ "$JOB" = train ]; then
+            budget_check
             sync_back >/dev/null 2>&1 || say "copy to the mac failed this time, retrying at the next check"
             if [ -n "$HUB_REPO" ]; then ckpt="$(hub_latest_resume_step)"; where="in $HUB_REPO"; else ckpt="$(latest_resume_step "$LOCAL_DIR/artifacts/runs/$RUN_NAME")"; where="on the mac"; fi
             if [ -n "$ckpt" ] && [ "$ckpt" != "$last_ckpt" ]; then say "$where: checkpoint of step $ckpt, ready to resume from"; last_ckpt="$ckpt"; fi
@@ -475,6 +611,7 @@ while :; do
         # "unknown" = vast itself not reachable: likely the mac's own network (a bag, a train): keep waiting
         case "$status" in
             running|unknown) ;;
+            gone) say "the instance is gone: it destroyed itself (run ended or its failsafe), or was destroyed by hand${HUB_REPO:+; results in $HUB_REPO}"; break ;;
             *) say "!!! the instance is $status: giving up"; break ;;
         esac
         [ "$status" = running ] && [ $((fails * POLL_S)) -ge $((UNREACHABLE_MIN * 60)) ] && { say "!!! no ssh for $UNREACHABLE_MIN min although vast says running: giving up"; break; }
