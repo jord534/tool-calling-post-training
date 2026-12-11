@@ -428,7 +428,9 @@ if [ -n "$HUB_REPO" ]; then
     CONTAINER_ID="$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^CONTAINER_ID=//p')"
     CONTAINER_API_KEY="$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^CONTAINER_API_KEY=//p')"
     [ -n "$CONTAINER_ID" ] && [ -n "$CONTAINER_API_KEY" ] || { step "no CONTAINER_ID / CONTAINER_API_KEY in the container's environment"; exit 1; }
-    uvx vastai show instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY" --raw > /dev/null || { step "the per-instance vast key doesn't work"; exit 1; }
+    # vast's rest api with curl: the vastai cli would need building (no wheels for this python, no compiler here)
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -H "Authorization: Bearer $CONTAINER_API_KEY" "https://console.vast.ai/api/v0/instances/$CONTAINER_ID/")"
+    [ "$code" = 200 ] || { step "the per-instance vast key was refused (http $code)"; exit 1; }
 fi
 SETUP
 [ $? -eq 0 ] || { say "setup failed"; exit 1; }
@@ -511,13 +513,14 @@ export PATH="$HOME/.local/bin:$PATH"
 RUN_DIR="artifacts/runs/$RUN_NAME"
 TOTAL="$(sed -n 's/^ *total_steps: *\([0-9]*\).*/\1/p' "$CONFIG" | head -1)"
 say() { echo "[$(date +%H:%M:%S)] $*"; }
-vast() { uvx vastai "$@" --api-key "$CONTAINER_API_KEY" --raw 2>/dev/null; }
+api() { curl -s --max-time 30 -H "Authorization: Bearer $CONTAINER_API_KEY" "$@"; }  # vast's rest api, per-instance key
+VAST_API="https://console.vast.ai/api/v0"
 json_num() { sed -n "s/.*\"$1\": *\([-0-9.e]*\).*/\1/p" | head -1; }  # a number field from vast's json
 destroy_self() {
     [ -n "$HUB_REPO" ] || { say "not destroying: without HUB_REPO the checkpoints are only here, the mac must collect them"; return; }
     say "destroying this instance: $1"
     for try in 1 2 3 4 5; do
-        vast destroy instance "$CONTAINER_ID" > /dev/null && return
+        [ "$(api -o /dev/null -w '%{http_code}' -X DELETE "$VAST_API/instances/$CONTAINER_ID/")" = 200 ] && return
         sleep 30
     done
 }
@@ -537,8 +540,8 @@ while :; do
     # money left, every 5 min
     if [ $((now - last_balance)) -ge 300 ] && [ -z "$low" ]; then
         last_balance=$now
-        credit="$(vast show user | json_num credit)"
-        rate="$(vast show instance "$CONTAINER_ID" | json_num dph_total)"
+        credit="$(api "$VAST_API/users/current/" | json_num credit)"
+        rate="$(api "$VAST_API/instances/$CONTAINER_ID/" | json_num dph_total)"
         if [ -n "$credit" ] && [ -n "$rate" ]; then
             covers="$(awk -v c="$credit" -v r="$rate" 'BEGIN { printf "%d", c / r * 60 }')"
             remaining="$(cat "$OUT/remaining_min" 2>/dev/null)"

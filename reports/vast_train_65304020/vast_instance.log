@@ -1,0 +1,98 @@
+Fri Dec 11 15:51:59 UTC 2026
+Hit:1 https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64  InRelease
+Hit:2 http://security.ubuntu.com/ubuntu noble-security InRelease
+Hit:3 http://archive.ubuntu.com/ubuntu noble InRelease
+Hit:4 http://archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:5 http://archive.ubuntu.com/ubuntu noble-backports InRelease
+Reading package lists...
+W: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/InRelease: Key is stored in legacy trusted.gpg keyring (/etc/apt/trusted.gpg), see the DEPRECATION section in apt-key(8) for details.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+openssh-server is already the newest version (1:9.6p1-3ubuntu13.20).
+tmux is already the newest version (3.4-1ubuntu0.3).
+wget is already the newest version (1.21.4-1ubuntu4.5).
+curl is already the newest version (8.5.0-2ubuntu10.16).
+less is already the newest version (590-2ubuntu2.1).
+locales is already the newest version (2.39-0ubuntu8.13).
+sudo is already the newest version (1.9.15p5-3ubuntu5.24.04.4).
+software-properties-common is already the newest version (0.99.49.4).
+0 upgraded, 0 newly installed, 0 to remove and 64 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+git is already the newest version (1:2.43.0-1ubuntu7.5).
+rsync is already the newest version (3.2.8-0ubuntu0.24.04.1).
+0 upgraded, 0 newly installed, 0 to remove and 64 not upgraded.
+rm: cannot remove '/etc/forward_port2': No such file or directory
+Server listening on 0.0.0.0 port 22.
+Server listening on :: port 22.
+Fri Dec 11 15:52:04 UTC 2026
+Warning: Permanently added 'ssh1.vast.ai' (ED25519) to the list of known hosts.
+Connection from 92.184.146.253 port 63050 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63050 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63050 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63050 id 0
+Received disconnect from 92.184.146.253 port 63050:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63050
+Connection from 92.184.146.253 port 63051 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63051 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63051 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63051 id 0
+Received disconnect from 92.184.146.253 port 63051:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63051
+Connection from 92.184.146.253 port 63052 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63052 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63052 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63052 id 0
+Close session: user root from 92.184.146.253 port 63052 id 0
+Received disconnect from 92.184.146.253 port 63052:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63052
+Connection from 92.184.146.253 port 63053 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63053 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63053 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63053 id 0
+Close session: user root from 92.184.146.253 port 63053 id 0
+Received disconnect from 92.184.146.253 port 63053:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63053
+Connection from 92.184.146.253 port 63056 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63056 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63056 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63056 id 0
+Received disconnect from 92.184.146.253 port 63056:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63056
+Connection from 92.184.146.253 port 63057 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63057 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63057 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63057 id 0
+Received disconnect from 92.184.146.253 port 63057:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63057
+Connection from 92.184.146.253 port 63058 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63058 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63058 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63058 id 0
+Received disconnect from 92.184.146.253 port 63058:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63058
+Connection from 92.184.146.253 port 63059 on 172.17.0.7 port 22 rdomain ""
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Postponed publickey for root from 92.184.146.253 port 63059 ssh2 [preauth]
+Accepted key ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw found at /root/.ssh/authorized_keys:2
+Accepted publickey for root from 92.184.146.253 port 63059 ssh2: ED25519 SHA256:MHVRUIHxhXBNzyyzrelkH/pJlXwO9kla/J1ru2s47Cw
+Starting session: command for root from 92.184.146.253 port 63059 id 0
+Received disconnect from 92.184.146.253 port 63059:11: disconnected by user
+Disconnected from user root 92.184.146.253 port 63059
+
