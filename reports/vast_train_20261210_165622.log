@@ -1,0 +1,211 @@
+[16:56:22] huggingface user: jord534
+[16:56:25] searching: num_gpus=2 gpu_name=A100_SXM4 disk_space>=120 gpu_ram>=79 cuda_vers>=13.0 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000, gpu name ~ A100 SXM
+  56435406  A100 SXM4  80 GB  $2.833/h
+  56435396  A100 SXM4  80 GB  $2.833/h
+[16:56:29] instance 65125674 created from offer 56435406, failsafe at 20:56
+[16:56:30] status: None
+[16:56:46] status: None
+[16:57:03] status: loading
+[16:57:19] status: loading
+[16:57:35] status: loading
+[16:57:51] status: loading
+[16:58:09] to watch: ssh -i /Users/jordanbonil/.ssh/id_ed25519 -p 40590 root@216.243.220.249
+[16:58:09]    then: tail -F /root/setup.out /root/tool-calling-post-training/reports/vast_train_65125674/{prepare,pull,train,hub}.out
+[16:58:15] setting up
+[15:58:18] installing uv
+downloading uv 0.13.14 x86_64-unknown-linux-gnu
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+[15:58:18] cloning https://github.com/jord534/tool-calling-post-training.git (main)
+Cloning into '/root/tool-calling-post-training'...
+[15:58:19] uv sync: python + packages, 4-5 GB
+Downloading cpython-3.15.2-linux-x86_64-gnu (download) (36.5MiB)
+ Downloaded cpython-3.15.2-linux-x86_64-gnu (download)
+Using CPython 3.15.2
+Creating virtual environment at: .venv
+Resolved 97 packages in 1ms
+   Building tool-calling-post-training @ file:///root/tool-calling-post-training
+      Built tool-calling-post-training @ file:///root/tool-calling-post-training
+Downloading nvidia-cusolver (217.4MiB)
+Downloading nvidia-cuda-nvrtc (44.8MiB)
+Downloading nvidia-cuda-cupti (11.4MiB)
+Downloading sympy (6.0MiB)
+Downloading hf-xet (4.1MiB)
+Downloading nvidia-cuda-cccl (3.9MiB)
+Downloading tokenizers (3.2MiB)
+Downloading nvidia-cuda-runtime (2.2MiB)
+Downloading networkx (2.0MiB)
+Downloading nvidia-cufile (1.3MiB)
+Downloading pygments (1.2MiB)
+Downloading nvidia-cufft (208.1MiB)
+Downloading jedi (4.7MiB)
+Downloading pyarrow (52.5MiB)
+Downloading nvidia-nccl-cu13 (206.0MiB)
+Downloading pandas (11.5MiB)
+Downloading pydantic-core (2.2MiB)
+Downloading nvidia-cudnn-cu13 (495.1MiB)
+Downloading nvidia-nvshmem-cu13 (129.1MiB)
+Downloading debugpy (3.8MiB)
+Downloading nvidia-cusparselt-cu13 (162.3MiB)
+Downloading nvidia-cusparse (144.0MiB)
+Downloading nvidia-nvjitlink (44.5MiB)
+Downloading triton (272.4MiB)
+Downloading numpy (15.0MiB)
+Downloading nvidia-cublas (386.1MiB)
+Downloading torch (514.2MiB)
+Downloading transformers (12.9MiB)
+ Downloaded pygments
+ Downloaded nvidia-cufile
+ Downloaded networkx
+ Downloaded pydantic-core
+ Downloaded nvidia-cuda-runtime
+ Downloaded tokenizers
+ Downloaded debugpy
+ Downloaded hf-xet
+ Downloaded nvidia-cuda-cccl
+ Downloaded sympy
+ Downloaded jedi
+ Downloaded pandas
+ Downloaded nvidia-cuda-cupti
+ Downloaded transformers
+ Downloaded numpy
+ Downloaded nvidia-cuda-nvrtc
+ Downloaded nvidia-nvjitlink
+ Downloaded pyarrow
+ Downloaded nvidia-nvshmem-cu13
+ Downloaded nvidia-cusparse
+ Downloaded nvidia-cusparselt-cu13
+ Downloaded nvidia-nccl-cu13
+ Downloaded nvidia-cufft
+ Downloaded nvidia-cusolver
+ Downloaded triton
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+Prepared 92 packages in 11.11s
+Installed 92 packages in 3.83s
+ + accelerate==1.16.0
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + asttokens==3.0.2
+ + click==8.5.1
+ + comm==0.2.3
+ + cuda-toolkit==13.2.2
+ + datasets==5.2.0
+ + debugpy==1.8.22
+ + dill==0.4.1
+ + executing==2.3.0
+ + filelock==4.3.1
+ + fsspec==2026.9.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + huggingface-hub==2.4.0
+ + idna==3.20
+ + iniconfig==2.3.1
+ + ipykernel==7.4.0
+ + ipython==9.19.1
+ + ipython-pygments-lexers==1.1.1
+ + jedi==0.20.1
+ + jinja2==3.1.6
+ + jupyter-client==8.10.0
+ + jupyter-core==5.9.1
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + matplotlib-inline==0.2.2
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + multiprocess==0.70.19
+ + nest-asyncio2==1.7.4
+ + networkx==3.7
+ + numpy==2.5.5
+ + nvidia-cublas==13.4.1.3
+ + nvidia-cuda-cccl==13.3.5.0.6
+ + nvidia-cuda-cupti==13.2.86
+ + nvidia-cuda-nvrtc==13.2.86
+ + nvidia-cuda-runtime==13.2.86
+ + nvidia-cudnn-cu13==9.26.0.51
+ + nvidia-cufft==12.2.0.57
+ + nvidia-cufile==1.17.1.22
+ + nvidia-cusolver==12.2.0.11
+ + nvidia-cusparse==12.7.10.12
+ + nvidia-cusparselt-cu13==0.8.1
+ + nvidia-nccl-cu13==2.30.7
+ + nvidia-nvjitlink==13.5.37
+ + nvidia-nvshmem-cu13==3.7.2
+ + nvidia-nvtx==13.2.86
+ + packaging==26.4
+ + pandas==3.1.1
+ + parso==0.8.7
+ + pexpect==4.9.0
+ + platformdirs==4.14.8
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pyarrow==26.0.1
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + python-dateutil==4.0.0
+ + pyyaml==6.0.4
+ + pyzmq==27.3.0
+ + regex==2026.11.23
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + stack-data==0.6.3
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + tool-calling-post-training==0.1.0 (from file:///root/tool-calling-post-training)
+ + torch==2.15.0
+ + tornado==6.6.1
+ + tqdm==4.70.1
+ + traitlets==5.16.1
+ + transformers==5.24.0
+ + triton==3.9.0
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + tzdata==2026.6
+ + wcwidth==0.9.5
+ + xxhash==4.1.0
+[15:58:35] checking the gpu
+2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[16:58:46] setup done at +2 min: 2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[16:58:48] running: data, then torchrun on configs/train/sft_xlam_s0.yaml
+[17:00:56] +4 min | prepare | Saving the dataset (1/1 shards): 100%|██████████| 56000/56000 [00:00<00:00, 242664.49 examples/s]
+[17:03:13] +6 min | train | Loading weights: 100%|██████████| 219/219 [00:00<00:00, 238.27it/s]
+[17:05:34] +9 min | train | step 10/3500 | epoch 0.01 | loss 0.2083 | grad 5.19 | lr 5.00e-07 | learned 4182/46780 | 2.58s | eta 163 min
+[17:07:59] +11 min | train | step 63/3500 | epoch 0.07 | loss 0.0379 | grad 0.62 | lr 3.15e-06 | learned 4386/45830 | 2.50s | eta 155 min
+[17:10:33] +14 min | train | step 120/3500 | epoch 0.14 | loss 0.0285 | grad 0.53 | lr 5.00e-06 | learned 4340/46380 | 2.75s | eta 151 min
+[17:13:09] +16 min | train | step 175/3500 | epoch 0.20 | loss 0.0255 | grad 0.37 | lr 4.99e-06 | learned 4154/46492 | 2.62s | eta 150 min
+[17:15:39] +19 min | train | step 199/3500 | epoch 0.23 | loss 0.0314 | grad 0.46 | lr 4.99e-06 | learned 4109/48186 | 2.69s | eta 150 min
+[17:18:01] +21 min | train | step 250/3500 | epoch 0.29 | loss 0.0297 | grad 0.46 | lr 4.98e-06 | learned 4127/46301 | 2.88s | eta 149 min
+[17:20:38] +24 min | train | step 307/3500 | epoch 0.35 | loss 0.0136 | grad 0.31 | lr 4.95e-06 | learned 3889/44599 | 2.48s | eta 145 min
+[17:23:07] +26 min | train | step 350/3500 | epoch 0.40 | loss 0.0141 | grad 0.40 | lr 4.93e-06 | learned 3948/46847 | 2.58s | eta 139 min
+[17:25:38] +29 min | train | step 385/3500 | epoch 0.44 | loss 0.0381 | grad 0.37 | lr 4.91e-06 | learned 3883/44336 | 2.84s | eta 141 min
+[17:28:00] +31 min | train | step 438/3500 | epoch 0.50 | loss 0.0327 | grad 0.44 | lr 4.88e-06 | learned 4346/48983 | 2.67s | eta 134 min
+[17:30:22] +33 min | train | step 490/3500 | epoch 0.56 | loss 0.0155 | grad 0.31 | lr 4.84e-06 | learned 4226/45831 | 2.66s | eta 139 min
+[17:32:44] +36 min | train | step 525/3500 | epoch 0.60 | loss 0.0217 | grad 0.34 | lr 4.81e-06 | learned 3773/45064 | 2.64s | eta 136 min
+[17:35:06] +38 min | train | step 561/3500 | epoch 0.64 | loss 0.0134 | grad 0.31 | lr 4.78e-06 | learned 3811/47154 | 2.67s | eta 133 min
+[17:37:21] ssh failed (1), vast says: unknown
+[17:37:21] !!! the instance is unknown: giving up
+[17:37:21] syncing to the mac
+ssh: connect to host 216.243.220.249 port 40590: Network is unreachable
+rsync(1818): error: unexpected end of file
+[17:37:21] sync failed, retry 1
+ssh: connect to host 216.243.220.249 port 40590: Network is unreachable
+rsync(1847): error: unexpected end of file
+[17:37:31] sync failed, retry 2
+[17:38:02] instance 65125674 destroyed
+[17:38:02] log: /Users/jordanbonil/Documents/source/tool-calling-post-training/reports/vast_train_20261210_165622.log
+[17:38:02] done in 41 min, results in artifacts/runs/sft_xlam_s0/ and reports/vast_train_65125674/

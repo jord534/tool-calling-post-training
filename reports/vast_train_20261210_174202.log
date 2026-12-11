@@ -1,0 +1,257 @@
+[17:42:02] huggingface user: jord534
+[17:42:04] searching: num_gpus=2 gpu_name=A100_SXM4 disk_space>=120 gpu_ram>=79 cuda_vers>=13.0 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000, gpu name ~ A100 SXM
+  56435406  A100 SXM4  80 GB  $2.833/h
+  56435396  A100 SXM4  80 GB  $2.833/h
+[17:42:06] instance 65131681 from offer 56435406, failsafe at 21:42
+[17:42:07] status: None
+[17:42:24] to watch: ssh -i /Users/jordanbonil/.ssh/id_ed25519 -p 40432 root@216.243.220.249
+[17:42:24]    then: tail -F /root/setup.out /root/tool-calling-post-training/reports/vast_train_65131681/{prepare,pull,train,hub}.out
+[17:42:29] setting up
+[16:42:31] installing uv
+downloading uv 0.13.14 x86_64-unknown-linux-gnu
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+[16:42:32] cloning https://github.com/jord534/tool-calling-post-training.git (main)
+Cloning into '/root/tool-calling-post-training'...
+[16:42:33] uv sync: python + packages, 4-5 GB
+Downloading cpython-3.15.2-linux-x86_64-gnu (download) (36.5MiB)
+ Downloaded cpython-3.15.2-linux-x86_64-gnu (download)
+Using CPython 3.15.2
+Creating virtual environment at: .venv
+Resolved 97 packages in 1ms
+   Building tool-calling-post-training @ file:///root/tool-calling-post-training
+      Built tool-calling-post-training @ file:///root/tool-calling-post-training
+Downloading nvidia-nccl-cu13 (206.0MiB)
+Downloading nvidia-cufft (208.1MiB)
+Downloading nvidia-cusparse (144.0MiB)
+Downloading nvidia-nvshmem-cu13 (129.1MiB)
+Downloading nvidia-cuda-nvrtc (44.8MiB)
+Downloading nvidia-cuda-cupti (11.4MiB)
+Downloading nvidia-cusparselt-cu13 (162.3MiB)
+Downloading nvidia-cuda-cccl (3.9MiB)
+Downloading tokenizers (3.2MiB)
+Downloading nvidia-cuda-runtime (2.2MiB)
+Downloading nvidia-cufile (1.3MiB)
+Downloading pygments (1.2MiB)
+Downloading networkx (2.0MiB)
+Downloading jedi (4.7MiB)
+Downloading pydantic-core (2.2MiB)
+Downloading numpy (15.0MiB)
+Downloading hf-xet (4.1MiB)
+Downloading transformers (12.9MiB)
+Downloading sympy (6.0MiB)
+Downloading nvidia-nvjitlink (44.5MiB)
+Downloading debugpy (3.8MiB)
+Downloading nvidia-cublas (386.1MiB)
+Downloading triton (272.4MiB)
+Downloading nvidia-cudnn-cu13 (495.1MiB)
+Downloading nvidia-cusolver (217.4MiB)
+Downloading pandas (11.5MiB)
+Downloading torch (514.2MiB)
+Downloading pyarrow (52.5MiB)
+ Downloaded pygments
+ Downloaded nvidia-cufile
+ Downloaded networkx
+ Downloaded pydantic-core
+ Downloaded nvidia-cuda-runtime
+ Downloaded tokenizers
+ Downloaded debugpy
+ Downloaded nvidia-cuda-cccl
+ Downloaded hf-xet
+ Downloaded sympy
+ Downloaded jedi
+ Downloaded pandas
+ Downloaded nvidia-cuda-cupti
+ Downloaded transformers
+ Downloaded numpy
+ Downloaded nvidia-cuda-nvrtc
+ Downloaded nvidia-nvjitlink
+ Downloaded pyarrow
+ Downloaded nvidia-nvshmem-cu13
+ Downloaded nvidia-cusparse
+ Downloaded nvidia-cusparselt-cu13
+ Downloaded nvidia-nccl-cu13
+ Downloaded nvidia-cufft
+ Downloaded nvidia-cusolver
+ Downloaded triton
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+Prepared 92 packages in 13.25s
+Installed 92 packages in 2.16s
+ + accelerate==1.16.0
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + asttokens==3.0.2
+ + click==8.5.1
+ + comm==0.2.3
+ + cuda-toolkit==13.2.2
+ + datasets==5.2.0
+ + debugpy==1.8.22
+ + dill==0.4.1
+ + executing==2.3.0
+ + filelock==4.3.1
+ + fsspec==2026.9.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + huggingface-hub==2.4.0
+ + idna==3.20
+ + iniconfig==2.3.1
+ + ipykernel==7.4.0
+ + ipython==9.19.1
+ + ipython-pygments-lexers==1.1.1
+ + jedi==0.20.1
+ + jinja2==3.1.6
+ + jupyter-client==8.10.0
+ + jupyter-core==5.9.1
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + matplotlib-inline==0.2.2
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + multiprocess==0.70.19
+ + nest-asyncio2==1.7.4
+ + networkx==3.7
+ + numpy==2.5.5
+ + nvidia-cublas==13.4.1.3
+ + nvidia-cuda-cccl==13.3.5.0.6
+ + nvidia-cuda-cupti==13.2.86
+ + nvidia-cuda-nvrtc==13.2.86
+ + nvidia-cuda-runtime==13.2.86
+ + nvidia-cudnn-cu13==9.26.0.51
+ + nvidia-cufft==12.2.0.57
+ + nvidia-cufile==1.17.1.22
+ + nvidia-cusolver==12.2.0.11
+ + nvidia-cusparse==12.7.10.12
+ + nvidia-cusparselt-cu13==0.8.1
+ + nvidia-nccl-cu13==2.30.7
+ + nvidia-nvjitlink==13.5.37
+ + nvidia-nvshmem-cu13==3.7.2
+ + nvidia-nvtx==13.2.86
+ + packaging==26.4
+ + pandas==3.1.1
+ + parso==0.8.7
+ + pexpect==4.9.0
+ + platformdirs==4.14.8
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pyarrow==26.0.1
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + python-dateutil==4.0.0
+ + pyyaml==6.0.4
+ + pyzmq==27.3.0
+ + regex==2026.11.23
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + stack-data==0.6.3
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + tool-calling-post-training==0.1.0 (from file:///root/tool-calling-post-training)
+ + torch==2.15.0
+ + tornado==6.6.1
+ + tqdm==4.70.1
+ + traitlets==5.16.1
+ + transformers==5.24.0
+ + triton==3.9.0
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + tzdata==2026.6
+ + wcwidth==0.9.5
+ + xxhash==4.1.0
+[16:42:50] checking the gpu
+2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[17:42:59] setup done at +0 min: 2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[17:43:01] running: data, then torchrun on configs/train/sft_xlam_s0.yaml
+[17:45:06] +3 min | prepare | Saving the dataset (1/1 shards): 100%|██████████| 56000/56000 [00:00<00:00, 262166.24 examples/s]
+[17:47:20] +5 min | train | Loading weights: 100%|██████████| 219/219 [00:00<00:00, 249.49it/s]
+[17:49:36] +7 min | train | step 5/3500 | epoch 0.01 | loss 0.2107 | grad 5.81 | lr 2.50e-07 | learned 4144/47245 | 2.70s | eta 162 min
+[17:51:52] +9 min | train | step 55/3500 | epoch 0.06 | loss 0.0389 | grad 0.81 | lr 2.75e-06 | learned 4032/46967 | 2.68s | eta 156 min
+[17:54:07] +12 min | train | step 105/3500 | epoch 0.12 | loss 0.0600 | grad 0.63 | lr 5.00e-06 | learned 4245/43050 | 2.24s | eta 150 min
+[17:56:24] +14 min | train | step 154/3500 | epoch 0.18 | loss 0.0740 | grad 0.54 | lr 5.00e-06 | learned 4141/48775 | 2.84s | eta 155 min
+[17:58:40] +16 min | train | step 175/3500 | epoch 0.20 | loss 0.0252 | grad 0.36 | lr 4.99e-06 | learned 4154/46492 | 2.63s | eta 150 min
+[18:00:56] +18 min | train | step 221/3500 | epoch 0.25 | loss 0.0226 | grad 0.45 | lr 4.98e-06 | learned 4639/48439 | 2.69s | eta 148 min
+[18:03:11] +21 min | train | step 269/3500 | epoch 0.31 | loss 0.0120 | grad 0.35 | lr 4.97e-06 | learned 4209/46910 | 2.74s | eta 148 min
+[18:05:26] +23 min | train | step 319/3500 | epoch 0.36 | loss 0.0310 | grad 0.41 | lr 4.95e-06 | learned 4017/46395 | 2.92s | eta 142 min
+[18:07:40] +25 min | train | step 350/3500 | epoch 0.40 | loss 0.0142 | grad 0.39 | lr 4.93e-06 | learned 3948/46847 | 2.59s | eta 139 min
+[18:09:55] +27 min | train | step 385/3500 | epoch 0.44 | loss 0.0378 | grad 0.33 | lr 4.91e-06 | learned 3883/44336 | 2.85s | eta 141 min
+[18:12:10] +30 min | train | step 435/3500 | epoch 0.50 | loss 0.0168 | grad 0.32 | lr 4.88e-06 | learned 4120/45892 | 2.56s | eta 134 min
+[18:14:25] +32 min | train | step 484/3500 | epoch 0.55 | loss 0.0141 | grad 0.31 | lr 4.85e-06 | learned 4453/49608 | 3.20s | eta 137 min
+[18:16:41] +34 min | train | step 525/3500 | epoch 0.60 | loss 0.0218 | grad 0.34 | lr 4.81e-06 | learned 3773/45064 | 2.64s | eta 136 min
+[18:18:57] +36 min | train | step 550/3500 | epoch 0.63 | loss 0.0045 | grad 0.13 | lr 4.79e-06 | learned 4183/44797 | 2.38s | eta 135 min
+[18:21:14] +39 min | train | step 600/3500 | epoch 0.69 | loss 0.0092 | grad 0.30 | lr 4.74e-06 | learned 3890/45606 | 2.75s | eta 130 min
+[18:23:30] +41 min | train | step 651/3500 | epoch 0.74 | loss 0.0208 | grad 0.37 | lr 4.68e-06 | learned 3911/46997 | 2.64s | eta 129 min
+[18:25:46] +43 min | train | step 700/3500 | epoch 0.80 | loss 0.0343 | grad 0.42 | lr 4.63e-06 | learned 4862/47231 | 2.86s | eta 126 min
+[18:28:02] +45 min | train | step 716/3500 | epoch 0.82 | loss 0.0567 | grad 0.29 | lr 4.61e-06 | learned 4489/46462 | 2.62s | eta 126 min
+[18:30:18] +48 min | train | step 767/3500 | epoch 0.88 | loss 0.0071 | grad 0.17 | lr 4.54e-06 | learned 3923/45891 | 2.82s | eta 122 min
+[18:32:34] +50 min | train | step 816/3500 | epoch 0.93 | loss 0.0205 | grad 0.35 | lr 4.47e-06 | learned 4332/46245 | 2.68s | eta 120 min
+[18:34:50] +52 min | train | step 866/3500 | epoch 0.99 | loss 0.0151 | grad 0.32 | lr 4.40e-06 | learned 4120/46802 | 2.73s | eta 118 min
+[18:37:06] +55 min | train | step 877/3500 | epoch 1.00 | loss 0.0146 | grad 0.41 | lr 4.38e-06 | learned 4014/45188 | 2.64s | eta 117 min
+[18:39:22] +57 min | train | step 928/3500 | epoch 1.06 | loss 0.0170 | grad 0.35 | lr 4.30e-06 | learned 4071/44620 | 2.68s | eta 114 min
+[18:39:34] in jord534/tool-calling-checkpoints: checkpoint of step 875, ready to resume from
+[18:41:39] +59 min | train | step 978/3500 | epoch 1.12 | loss 0.0122 | grad 0.31 | lr 4.22e-06 | learned 4189/48481 | 2.72s | eta 115 min
+[18:43:55] +61 min | train | step 1028/3500 | epoch 1.18 | loss 0.0063 | grad 0.22 | lr 4.14e-06 | learned 4272/46387 | 2.80s | eta 109 min
+[18:46:11] +64 min | train | step 1050/3500 | epoch 1.20 | loss 0.0167 | grad 0.34 | lr 4.10e-06 | learned 4441/46843 | 2.83s | eta 111 min
+[18:48:27] +66 min | train | step 1094/3500 | epoch 1.25 | loss 0.0063 | grad 0.17 | lr 4.02e-06 | learned 4414/48126 | 2.69s | eta 106 min
+[18:50:43] +68 min | train | step 1143/3500 | epoch 1.31 | loss 0.0237 | grad 0.31 | lr 3.93e-06 | learned 4077/43524 | 2.45s | eta 106 min
+[18:52:59] +70 min | train | step 1193/3500 | epoch 1.36 | loss 0.0142 | grad 0.39 | lr 3.83e-06 | learned 4526/47135 | 2.54s | eta 105 min
+[18:55:15] +73 min | train | step 1225/3500 | epoch 1.40 | loss 0.0080 | grad 0.25 | lr 3.77e-06 | learned 4269/44169 | 2.54s | eta 100 min
+[18:57:31] +75 min | train | step 1260/3500 | epoch 1.44 | loss 0.0126 | grad 0.20 | lr 3.70e-06 | learned 3872/45475 | 2.61s | eta 100 min
+[18:59:47] +77 min | train | step 1310/3500 | epoch 1.50 | loss 0.0082 | grad 0.26 | lr 3.60e-06 | learned 4104/48199 | 2.78s | eta 101 min
+[19:02:03] +79 min | train | step 1360/3500 | epoch 1.56 | loss 0.0092 | grad 0.31 | lr 3.49e-06 | learned 4349/48412 | 3.06s | eta 96 min
+[19:04:19] +82 min | train | step 1400/3500 | epoch 1.60 | loss 0.0028 | grad 0.12 | lr 3.41e-06 | learned 4220/46325 | 2.67s | eta 96 min
+[19:06:34] +84 min | train | step 1426/3500 | epoch 1.63 | loss 0.0032 | grad 0.16 | lr 3.35e-06 | learned 3904/44994 | 2.45s | eta 93 min
+[19:08:49] +86 min | train | step 1476/3500 | epoch 1.69 | loss 0.0277 | grad 0.29 | lr 3.24e-06 | learned 3893/47411 | 2.75s | eta 91 min
+[19:11:04] +88 min | train | step 1526/3500 | epoch 1.75 | loss 0.0033 | grad 0.28 | lr 3.13e-06 | learned 4160/46642 | 2.85s | eta 90 min
+[19:13:19] +91 min | train | step 1575/3500 | epoch 1.80 | loss 0.0260 | grad 0.42 | lr 3.02e-06 | learned 3957/45848 | 2.52s | eta 88 min
+[19:15:33] +93 min | train | step 1590/3500 | epoch 1.82 | loss 0.0078 | grad 0.22 | lr 2.98e-06 | learned 3840/46620 | 2.56s | eta 84 min
+[19:17:48] +95 min | train | step 1639/3500 | epoch 1.87 | loss 0.0082 | grad 0.24 | lr 2.87e-06 | learned 4579/48593 | 2.76s | eta 82 min
+[19:20:04] +97 min | train | step 1689/3500 | epoch 1.93 | loss 0.0119 | grad 0.38 | lr 2.76e-06 | learned 4373/51267 | 3.22s | eta 82 min
+[19:22:19] +100 min | train | step 1738/3500 | epoch 1.99 | loss 0.0067 | grad 0.27 | lr 2.65e-06 | learned 4068/49664 | 2.78s | eta 80 min
+[19:24:35] +102 min | train | val step 1750 | loss 0.0168 | exact match 0.866 | parse ok 0.998 | 91s
+[19:26:50] +104 min | train | step 1799/3500 | epoch 2.06 | loss 0.0043 | grad 0.22 | lr 2.50e-06 | learned 4377/48801 | 2.94s | eta 78 min
+[19:27:00] in jord534/tool-calling-checkpoints: checkpoint of step 1750, ready to resume from
+[19:29:05] +106 min | train | step 1849/3500 | epoch 2.11 | loss 0.0066 | grad 0.37 | lr 2.39e-06 | learned 3998/45813 | 2.66s | eta 74 min
+[19:31:20] +109 min | train | step 1899/3500 | epoch 2.17 | loss 0.0152 | grad 0.55 | lr 2.27e-06 | learned 4504/45033 | 2.49s | eta 73 min
+[19:33:35] +111 min | train | step 1925/3500 | epoch 2.20 | loss 0.0038 | grad 0.19 | lr 2.21e-06 | learned 4107/48086 | 2.77s | eta 72 min
+[19:35:50] +113 min | train | step 1964/3500 | epoch 2.25 | loss 0.0016 | grad 0.19 | lr 2.12e-06 | learned 3927/45209 | 2.64s | eta 70 min
+[19:38:05] +115 min | train | step 2013/3500 | epoch 2.30 | loss 0.0031 | grad 0.27 | lr 2.01e-06 | learned 3853/44160 | 2.44s | eta 69 min
+[19:40:20] +118 min | train | step 2062/3500 | epoch 2.36 | loss 0.0026 | grad 0.43 | lr 1.90e-06 | learned 4384/45804 | 2.60s | eta 65 min
+[19:42:35] +120 min | train | step 2100/3500 | epoch 2.40 | loss 0.0031 | grad 0.23 | lr 1.82e-06 | learned 3533/47000 | 2.72s | eta 65 min
+[19:44:50] +122 min | train | step 2128/3500 | epoch 2.43 | loss 0.0016 | grad 0.14 | lr 1.76e-06 | learned 4245/48153 | 2.64s | eta 63 min
+[19:47:05] +124 min | train | step 2176/3500 | epoch 2.49 | loss 0.0067 | grad 0.38 | lr 1.65e-06 | learned 3835/45731 | 2.47s | eta 61 min
+[19:49:20] +127 min | train | step 2225/3500 | epoch 2.55 | loss 0.0091 | grad 0.53 | lr 1.55e-06 | learned 3897/52163 | 3.12s | eta 59 min
+[19:51:35] +129 min | train | step 2275/3500 | epoch 2.60 | loss 0.0031 | grad 0.22 | lr 1.44e-06 | learned 4111/46637 | 2.55s | eta 55 min
+[19:53:50] +131 min | train | step 2291/3500 | epoch 2.62 | loss 0.0052 | grad 0.36 | lr 1.41e-06 | learned 3955/44747 | 2.64s | eta 54 min
+[19:56:04] +133 min | train | step 2341/3500 | epoch 2.68 | loss 0.0102 | grad 0.49 | lr 1.30e-06 | learned 3603/45855 | 2.77s | eta 51 min
+[19:58:16] ssh failed (1), vast says: running
+[20:00:17] ssh failed (2), vast says: exited
+[20:00:17] !!! the instance is exited: giving up
+[20:00:17] syncing to the mac
+ssh: connect to host 216.243.220.249 port 40432: Connection refused
+rsync(14501): error: unexpected end of file
+[20:00:18] sync failed, retry 1
+ssh: connect to host 216.243.220.249 port 40432: Connection refused
+rsync(14530): error: unexpected end of file
+[20:00:28] sync failed, retry 2
+ssh: connect to host 216.243.220.249 port 40432: Connection refused
+rsync(14559): error: unexpected end of file
+[20:00:39] sync failed, retry 3
+[20:00:57] instance 65131681 destroyed
+[20:00:57] log: /Users/jordanbonil/Documents/source/tool-calling-post-training/reports/vast_train_20261210_174202.log
+[20:00:58] to continue from step 1750: JOB=train RESUME=1 HUB_REPO=jord534/tool-calling-checkpoints CONFIG=configs/train/sft_xlam_s0.yaml DATA_CONFIG=configs/data/xlam.yaml scripts/vastai_run.sh
+[20:00:58] done in 138 min, results in artifacts/runs/sft_xlam_s0/ and reports/vast_train_65131681/

@@ -1,0 +1,3 @@
+[17:41:10] huggingface user: jord534
+[17:41:13] sft_xlam_s0 already exists in jord534/tool-calling-checkpoints: change run_name, delete it there, or RESUME=1
+[17:41:13] log: /Users/jordanbonil/Documents/source/tool-calling-post-training/reports/vast_train_20261210_174110.log
