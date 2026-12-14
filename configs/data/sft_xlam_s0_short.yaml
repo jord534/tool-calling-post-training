@@ -1,4 +1,4 @@
-# step 3.3: the main config for 30 steps, to measure step time and peak memory before the full run
+# short test run: the main config for 30 steps, to measure step time and peak memory before the full run
 run_name: sft_xlam_s0_short
 seed: 0
 
@@ -27,7 +27,7 @@ train:
   checkpoint_every: 30            # short run: one checkpoint at the end, to test saving and syncing
   fsdp: false
 
-validation:                       # step 3.4, every eval_every steps and at step 0
+validation:                       # run every eval_every steps and at step 0
   n_examples: 500                 # exact match on the first 500 rows of raw/val/ (gpu 0 only)
   max_new_tokens: 256             # as in the tests
   batch_size: 64

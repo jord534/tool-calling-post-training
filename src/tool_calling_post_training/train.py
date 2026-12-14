@@ -208,7 +208,7 @@ def write_log(log: dict, run_dir: Path, rank: int, total_steps: int, steps_per_e
 ####
 
 
-#### VALIDATION (step 3.4) AND CHECKPOINTS
+#### VALIDATION AND CHECKPOINTS
 def unwrap(model):
     # the model inside the ddp wrapper: generation, saving and plain forward passes use it
     return model.module if isinstance(model, DistributedDataParallel) else model
@@ -234,7 +234,7 @@ def get_val_loss(model, val_loader, use_autocast: bool) -> float:
 @torch.no_grad()
 def get_val_exact_match(model, tokenizer, val_items: list[dict], system_message: str,
                         max_new_tokens: int, batch_size: int, use_autocast: bool) -> dict:
-    # phase 2's functions on the first rows of raw/val: greedy answers, scored like the xlam test
+    # the baseline evaluation's functions on the first rows of raw/val: greedy answers, scored like the xlam test
     module = unwrap(model)
     device = next(module.parameters()).device
     prompts = render_prompts(val_items, tokenizer, system_message)

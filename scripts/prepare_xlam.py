@@ -52,7 +52,7 @@ def load_pinned_dataset(data_config_path: str):
 
     train, test, val = make_splits(dataset, test_size, val_size, seed)
 
-    # step 3.5 (optional): extra "no tool fits" rows, training split only
+    # no-tool data (optional): extra "no tool fits" rows, training split only
     if "no_tool_fits" in data_config:
         train = add_no_tool_rows(train, data_config["no_tool_fits"]["n_rows"], seed)
 

@@ -1,4 +1,4 @@
-# Phase 3: full fine-tuning on xLAM-60k (`sft_xlam_s0`)
+# Full fine-tuning on xLAM-60k (`sft_xlam_s0`)
 
 The run completed: 3,500 steps, 4 epochs. Exact match on 500 validation rows went from 0.314 to **0.886**.
 
@@ -10,11 +10,11 @@ The run completed: 3,500 steps, 4 epochs. Exact match on 500 validation rows wen
 | Cost of the two instances | about $11.58 at the hourly rate ($6.56 + $5.02), transfers not included |
 | Exact amount billed | TODO(Vast invoice: not in the logs) |
 
-**Phase 3 is complete:** all four exported checkpoints pass the export check. One of its tolerances was replaced after
+**Fine-tuning is complete:** all four exported checkpoints pass the export check. One of its tolerances was replaced after
 the first attempt (see [Export check](#export-check)).
 
 Export and evaluation job: one A100 PCIe at $0.883/h, 22 min (`vast_eval_20261214_170005.log`). The evaluation results
-belong to phase 4's report, [`xlam_reproduction.md`](xlam_reproduction.md).
+belong to the comparison report, [`xlam_reproduction.md`](xlam_reproduction.md).
 
 ## Recipe
 

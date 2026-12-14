@@ -27,7 +27,7 @@ train:
   checkpoint_every: 875           # one per epoch (each at epoch 1.001, 2.002, 3.003, 4.003)
   fsdp: false
 
-validation:                       # step 3.4, every eval_every steps and at step 0
+validation:                       # run every eval_every steps and at step 0
   n_examples: 500                 # exact match on the first 500 rows of raw/val/ (gpu 0 only)
   max_new_tokens: 256             # as in the tests
   batch_size: 64

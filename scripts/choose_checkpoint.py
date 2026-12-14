@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-# step 4.1: the checkpoint to test, chosen on validation exact match alone (the tests stay closed until then)
+# the checkpoint to test, chosen on validation exact match alone (the tests stay closed until then)
 # rule, fixed before looking: the last checkpoint, unless an earlier one is clearly better, i.e. ahead by more
 #   than 2 standard errors of a share measured on n validation examples: 2 * sqrt(p (1 - p) / n)
 # writes reports/<run>_checkpoint.md and prints what to do next

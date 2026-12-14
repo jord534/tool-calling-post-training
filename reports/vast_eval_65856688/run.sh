@@ -29,7 +29,7 @@ if [ "$JOB" = train ]; then
     [ "$code" -eq 0 ] || { echo "train exit $code" > "$OUT/FAILED"; exit 1; }
     [ -f "$RUN_DIR/STOPPED" ] && { cat "$RUN_DIR/STOPPED" > "$OUT/FAILED"; exit 1; }  # saved and stopped on request: resume later
 else
-    for e in $EXPORTS; do  # step 3.6 on the instance: checkpoint from the repo -> artifacts/export/<run>_epoch<k>/
+    for e in $EXPORTS; do  # export on the instance: checkpoint from the repo -> artifacts/export/<run>_epoch<k>/
         HF_TOKEN="$(cat "$HUB_TOKEN_FILE")" step "export_${e%@*}_${e#*@}" uv run python scripts/export_hf.py "${e%@*}" "${e#*@}" --hub-repo "$EXPORT_REPO"
     done
     step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"

@@ -1,4 +1,4 @@
-# step 3.5: the main recipe on the cache with 8,000 extra "no tool fits" rows (configs/data/xlam_no_tool.yaml)
+# no-tool run: the main recipe on the cache with 8,000 extra "no tool fits" rows (configs/data/xlam_no_tool.yaml)
 run_name: sft_xlam_no_tool_s0
 seed: 0
 
@@ -27,7 +27,7 @@ train:
   checkpoint_every: 1000          # one per epoch
   fsdp: false
 
-validation:                       # step 3.4, every eval_every steps and at step 0
+validation:                       # run every eval_every steps and at step 0
   n_examples: 500                 # exact match on the first 500 rows of raw/val/ (gpu 0 only)
   max_new_tokens: 256             # as in the tests
   batch_size: 64

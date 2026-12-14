@@ -129,7 +129,7 @@ def mean(values) -> float | None:
 
 
 def summarize(rows: list[dict]) -> dict:
-    # plain averages per test set and category; confidence intervals come in step 2.4
+    # plain averages per test set and category; confidence intervals come from get_ci in evaluate.py
     summary = {}
     for test in sorted({r["test"] for r in rows}):
         test_rows = [r for r in rows if r["test"] == test]
@@ -191,7 +191,7 @@ def evaluate(model_name: str, models_path: str, benchmarks_path: str, mode: str,
     tokenizer = get_tokenizer(model_cfg["path"], model_cfg["revision"])
     model = get_model(model_cfg["path"], model_cfg["revision"], device)
 
-        # in evaluate(), replace `gen = bench["generation"]` with:
+    # the config's generation settings, with the command line's overrides
     gen = dict(bench["generation"])
     if batch_size:
         gen["batch_size"] = batch_size

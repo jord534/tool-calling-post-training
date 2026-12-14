@@ -35,7 +35,7 @@ from tool_calling_post_training.train import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-VAL_DEFAULTS = {"n_examples": 500, "max_new_tokens": 256, "batch_size": 64}  # the validation exact match of step 3.4
+VAL_DEFAULTS = {"n_examples": 500, "max_new_tokens": 256, "batch_size": 64}  # for the validation exact match
 
 
 #### CONFIG
@@ -50,7 +50,7 @@ def load_config(path: str) -> dict:
 
 #### MODEL
 def get_wrapped_model(model_cfg: dict, device: torch.device, autocast: bool, world_size: int, local_rank: int):
-    # tiny: same class and tokenizer, 2 small layers, random weights (the mac test of step 3.1)
+    # tiny: same class and tokenizer, 2 small layers, random weights (to test the code on the mac)
     if model_cfg.get("tiny", False):
         model = get_tiny_model(model_cfg["model_id"], model_cfg["revision"], device)
     else:

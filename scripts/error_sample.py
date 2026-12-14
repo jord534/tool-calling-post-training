@@ -7,7 +7,7 @@ from pathlib import Path
 
 from eval_model import load_bfcl, load_yaml  # same folder: scripts/
 
-# step 4.4: 30 random sft errors on bfcl, to tag by hand with one reason each, then counted
+# 30 random sft errors on bfcl, to tag by hand with one reason each, then counted
 #   sample: writes reports/<model>_bfcl_errors.csv: question, tools offered, expected calls, the model's answer, the
 #           scorer's error, and an empty "tag" column: open it in numbers / excel, fill "tag", save as csv
 #   count:  reads the tagged csv back, checks every tag, writes the counts to reports/<model>_bfcl_errors.md
@@ -69,7 +69,7 @@ def count(model: str):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Step 4.4: sample bfcl errors to tag, then count the tags")
+    parser = argparse.ArgumentParser(description="Sample bfcl errors to tag, then count the tags")
     parser.add_argument("command", choices=["sample", "count"])
     parser.add_argument("model", help="eval name, e.g. sft_xlam_s0_epoch4")
     parser.add_argument("--benchmarks", default="configs/eval/benchmarks.yaml")

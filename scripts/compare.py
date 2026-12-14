@@ -5,7 +5,7 @@ from pathlib import Path
 from tool_calling_post_training.evaluate import get_ci, paired_ci
 from report_baseline import no_call_split, load_items, fmt, fmt_diff, table  # same folder: scripts/
 
-# steps 4.2 and 4.3: one row per model, one column per score, 95% intervals; then the three expectations of chapter 2,
+# the comparison: one row per model, one column per score, 95% intervals; then the three expectations,
 # each answered from paired differences with the rule written before any run. every number comes from eval/<model>/
 # writes reports/results_tables.md (generated: rerun this, don't edit it); the narrative goes in reports/xlam_reproduction.md
 #
@@ -50,7 +50,7 @@ def diff(a: str, b: str, key: str) -> dict:
 ####
 
 
-#### VERDICTS: the rules of chapter 2, in points (1 point = 0.01)
+#### VERDICTS: the rules fixed before the runs, in points (1 point = 0.01)
 def above_zero(d: dict) -> bool:
     return d["ci95"][0] > 0
 
@@ -99,7 +99,7 @@ def build(models: dict[str, str], b0: str, sft: str, ref: str, no_tool: str | No
         out += [f"**Warning:** the models were batched with different token budgets ({', '.join(sorted(budgets))}): "
                 "bf16 outputs can differ slightly with batching.", ""]
 
-    # 4.2 the table
+    # the table
     xlam_labels = [l for l in labels if l != "REF"]  # REF was very likely trained on these rows
     out += ["## xLAM held-out (2,000)", "", "REF left out: it was very likely trained on these rows.", ""]
     out += table(["Score"] + xlam_labels, [[k.removeprefix("xlam_")] + [fmt(all_scores[l][k]) for l in xlam_labels]
@@ -118,7 +118,7 @@ def build(models: dict[str, str], b0: str, sft: str, ref: str, no_tool: str | No
     out += ["## When no call is right: called, empty list, or not parsed", ""]
     out += table(["Test", "Model", "Called", "Empty list", "Not parsed"], split_rows) + [""]
 
-    # 4.3 the expectations
+    # the expectations
     d, s, r = dirs[b0], dirs[sft], dirs[ref]
     out += ["## Expectation 1: training added the skill (SFT ≫ B0)", "",
             "Rule: SFT − B0 above 0 with its interval, on xLAM held-out exact match and every BFCL calling category.", ""]
@@ -128,7 +128,7 @@ def build(models: dict[str, str], b0: str, sft: str, ref: str, no_tool: str | No
     out += ["", f"**Answer: {'yes' if all(above_zero(v) for v in d1.values()) else 'no'}.**", ""]
 
     out += ["## Expectation 2: SFT reproduces REF (SFT ≈ REF)", "",
-            f"Rule (chapter 2): SFT − REF within ±{threshold:g} points, the whole 95% interval inside, "
+            f"Rule (fixed before the runs): SFT − REF within ±{threshold:g} points, the whole 95% interval inside, "
             "on BFCL simple, multiple and parallel.", ""]
     d2 = {c: diff(s, r, f"bfcl_{c}") for c in REPRODUCED}
     out += table(["Category", "SFT − REF", "Verdict"], [[c, fmt_diff(d2[c]), within(d2[c], threshold)] for c in REPRODUCED])
@@ -161,12 +161,12 @@ def build(models: dict[str, str], b0: str, sft: str, ref: str, no_tool: str | No
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Phase 4 table and expectations, from eval/<model>/ folders")
+    parser = argparse.ArgumentParser(description="Results tables and expectations, from eval/<model>/ folders")
     parser.add_argument("--b0", default="b0")
     parser.add_argument("--sft", required=True, help="the chosen checkpoint's eval name, e.g. sft_xlam_s0_epoch4")
     parser.add_argument("--ref", default="ref")
-    parser.add_argument("--sft-no-tool", default=None, help="the step 3.5 model's eval name, if run")
-    parser.add_argument("--threshold", type=float, default=3.0, help="expectation 2, in points (chapter 2)")
+    parser.add_argument("--sft-no-tool", default=None, help="eval name of the model trained with the no-tool data, if run")
+    parser.add_argument("--threshold", type=float, default=3.0, help="expectation 2, in points (3: fixed before the runs)")
     parser.add_argument("--out", default="reports/results_tables.md")
     args = parser.parse_args()
 

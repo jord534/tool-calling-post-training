@@ -1,4 +1,4 @@
-# step 3.3: the main config for 30 steps, to measure step time and peak memory before the full run
+# short test run: the main config for 30 steps, to measure step time and peak memory before the full run
 run_name: sft_xlam_s0_short
 seed: 0
 

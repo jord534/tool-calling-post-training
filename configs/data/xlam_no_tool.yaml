@@ -23,6 +23,6 @@ cache:
   hf_cache: artifacts/hf_cache
   overwrite: false
 
-# step 3.5: 8,000 extra training rows, a query with another row's tools and the answer []
+# no-tool data: 8,000 extra training rows, a query with another row's tools and the answer []
 no_tool_fits:
   n_rows: 8000

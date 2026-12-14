@@ -2,8 +2,8 @@ import json
 
 
 #### XLAM INSTRUCTIONS
-# paste both texts word for word from https://huggingface.co/Salesforce/xLAM-1b-fc-r (usage example)
-# same text for training, the untouched model, your model and xlam-1b: any change makes the comparison unfair
+# both texts are copied word for word from https://huggingface.co/Salesforce/xLAM-1b-fc-r (usage example)
+# same text for training, the untouched model, our model and xlam-1b: any change makes the comparison unfair
 TASK_INSTRUCTION = """
 You are an expert in composing functions. You are given a question and a set of possible functions. 
 Based on the question, you will need to make one or more function/tool calls to achieve the purpose. 

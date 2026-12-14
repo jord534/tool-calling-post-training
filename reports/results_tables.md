@@ -68,7 +68,7 @@ Rule: SFT − B0 above 0 with its interval, on xLAM held-out exact match and eve
 
 ## Expectation 2: SFT reproduces REF (SFT ≈ REF)
 
-Rule (chapter 2): SFT − REF within ±3 points, the whole 95% interval inside, on BFCL simple, multiple and parallel.
+Rule (fixed before the runs): SFT − REF within ±3 points, the whole 95% interval inside, on BFCL simple, multiple and parallel.
 
 | Category | SFT − REF | Verdict |
 | --- | --- | --- |

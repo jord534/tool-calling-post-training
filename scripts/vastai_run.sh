@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rents gpus on vast.ai, prepares the data, then runs one job, syncs the results to the mac, destroys the instance
 #   JOB=eval (default): 1 gpu with >= 80 GB (cheapest a100 or rtx pro 6000), evaluates MODELS -> eval/<model>/
-#            EXPORTS="<run>@<step> ...": first exports those checkpoints from EXPORT_REPO (step 3.6, needs HF_WRITE_TOKEN)
+#            EXPORTS="<run>@<step> ...": first exports those checkpoints from EXPORT_REPO (needs HF_WRITE_TOKEN)
 #   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included,
 #              copied to the mac at every check, so a lost instance only costs the steps since the last checkpoint
 #   JOB=train RESUME=1: uploads the newest checkpoint from the mac's artifacts/runs/<run_name>/ and continues the run
@@ -513,7 +513,7 @@ if [ "$JOB" = train ]; then
     [ "$code" -eq 0 ] || { echo "train exit $code" > "$OUT/FAILED"; exit 1; }
     [ -f "$RUN_DIR/STOPPED" ] && { cat "$RUN_DIR/STOPPED" > "$OUT/FAILED"; exit 1; }  # saved and stopped on request: resume later
 else
-    for e in $EXPORTS; do  # step 3.6 on the instance: checkpoint from the repo -> artifacts/export/<run>_epoch<k>/
+    for e in $EXPORTS; do  # export on the instance: checkpoint from the repo -> artifacts/export/<run>_epoch<k>/
         HF_TOKEN="$(cat "$HUB_TOKEN_FILE")" step "export_${e%@*}_${e#*@}" uv run python scripts/export_hf.py "${e%@*}" "${e#*@}" --hub-repo "$EXPORT_REPO"
     done
     step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"

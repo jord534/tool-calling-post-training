@@ -15,7 +15,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from tool_calling_post_training.load import get_tokenizer
 
-# step 3.6: a training checkpoint -> a hugging face model folder that eval_model.py loads like b0 or ref
+# export: a training checkpoint -> a hugging face model folder that eval_model.py loads like b0 or ref
 #   artifacts/export/<run>_epoch<k>/ : bf16 weights (safetensors), tokenizer, export.json (source run, step, commit, check)
 # the checkpoint comes from the run folder on this machine, or from the hub repo the training uploaded it to (--hub-repo)
 # check, two parts:
@@ -47,7 +47,7 @@ def fetch(run: str, rel: str, hub_repo: str | None) -> Path:
 
 
 def export_name(run: str, step: int, cfg: dict) -> str:
-    # <run>_epoch<k> for the epoch checkpoints (as the guide names them), <run>_step<n> otherwise
+    # <run>_epoch<k> for the epoch checkpoints, <run>_step<n> otherwise
     every = cfg["train"]["checkpoint_every"]
     return f"{run}_epoch{step // every}" if step % every == 0 else f"{run}_step{step}"
 ####
