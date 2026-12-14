@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # rents gpus on vast.ai, prepares the data, then runs one job, syncs the results to the mac, destroys the instance
 #   JOB=eval (default): 1 gpu with >= 80 GB (cheapest a100 or rtx pro 6000), evaluates MODELS -> eval/<model>/
+#            EXPORTS="<run>@<step> ...": first exports those checkpoints from EXPORT_REPO (step 3.6, needs HF_WRITE_TOKEN)
 #   JOB=train: 2 a100 sxm (nvlink), torchrun on CONFIG -> artifacts/runs/<run_name>/, checkpoints included,
 #              copied to the mac at every check, so a lost instance only costs the steps since the last checkpoint
 #   JOB=train RESUME=1: uploads the newest checkpoint from the mac's artifacts/runs/<run_name>/ and continues the run
@@ -28,6 +29,8 @@ JOB="${JOB:-eval}"            # eval or train
 DATA_CONFIG="${DATA_CONFIG:-configs/data/xlam.yaml}"  # train: the data config that builds CONFIG's cache
 BENCH_CONFIG="configs/eval/benchmarks.yaml"
 MODELS="${MODELS:-b0 ref}"    # eval only
+EXPORTS="${EXPORTS:-}"        # eval only: checkpoints to export before evaluating, as <run>@<step>
+EXPORT_REPO="${EXPORT_REPO:-}"  # eval only: the hub repo holding those checkpoints
 CONFIG="${CONFIG:-}"          # train only: a yaml from configs/train/
 RESUME="${RESUME:-}"          # train only: 1 = continue CONFIG's run from its newest checkpoint (on the mac, or in HUB_REPO)
 HUB_REPO="${HUB_REPO:-}"      # train only: private hf repo the instance uploads the run to; HF_WRITE_TOKEN must be exported
@@ -107,6 +110,11 @@ sync_back() {
             prune_resume_states "$LOCAL_DIR/artifacts/runs/$RUN_NAME"
         fi
         return $ok
+    fi
+    if [ -n "$EXPORTS" ] && remote "test -d $REMOTE_DIR/artifacts/export" 2>/dev/null; then
+        # each export's export.json (source run, step, check), not the models themselves
+        mkdir -p "$LOCAL_DIR/artifacts/export"
+        rsync -a -e "$rsh" --include='*/' --include='export.json' --exclude='*' "$src/artifacts/export/" "$LOCAL_DIR/artifacts/export/" || ok=1
     fi
     for m in $MODELS; do
         # only once the eval wrote metrics.json: a half-written folder would look like a result
@@ -302,7 +310,18 @@ else
     if [ -z "$ATTACH" ]; then
         for m in $MODELS; do
             [ -e "$LOCAL_DIR/eval/$m" ] && { say "eval/$m already exists on the mac: move it away first"; exit 1; }
+            git -C "$LOCAL_DIR" show "origin/$BRANCH:configs/eval/models.yaml" | grep -q "name: $m\$" \
+                || { say "no model named $m in the pushed configs/eval/models.yaml"; exit 1; }
         done
+        if [ -n "$EXPORTS" ]; then
+            [ -n "$EXPORT_REPO" ] && [ -n "${HF_WRITE_TOKEN:-}" ] || { say "EXPORTS needs EXPORT_REPO and HF_WRITE_TOKEN"; exit 1; }
+            git -C "$LOCAL_DIR" cat-file -e "origin/$BRANCH:scripts/export_hf.py" 2>/dev/null || { say "scripts/export_hf.py is not pushed"; exit 1; }
+            for e in $EXPORTS; do
+                code="$(curl -s -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $HF_WRITE_TOKEN" \
+                    "https://huggingface.co/$EXPORT_REPO/resolve/main/${e%@*}/checkpoints/step_${e#*@}.pt")"
+                case "$code" in 200|302) ;; *) say "${e%@*}/checkpoints/step_${e#*@}.pt not found in $EXPORT_REPO (http $code)"; exit 1 ;; esac
+            done
+        fi
     fi
 fi
 [ -f "$LOCAL_DIR/$CACHE/manifest.json" ] || { say "$CACHE/manifest.json not found on the mac: run prepare_xlam.py locally once, or fix the cache path"; exit 1; }
@@ -389,7 +408,7 @@ printf '%s' "$HF_TOKEN" | remote 'mkdir -p ~/.cache/huggingface && umask 077 && 
     || { say "could not write the hf token"; exit 1; }
 ####
 
-if [ -n "$HUB_REPO" ]; then
+if [ -n "$HUB_REPO" ] || [ -n "$EXPORTS" ]; then
     printf '%s' "$HF_WRITE_TOKEN" | remote "umask 077 && cat > $HUB_TOKEN_FILE" || { say "could not write the hf write token"; exit 1; }
 fi
 ####
@@ -452,10 +471,10 @@ fi
 
 #### RUN in tmux (survives ssh drops): data, then the job's commands; stops at the first error
 # STAGE = what runs now, FAILED = what broke, DONE = all finished
-{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN; cat <<'LAUNCH'; } | remote bash -s
+{ remote_vars REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN EXPORTS EXPORT_REPO; cat <<'LAUNCH'; } | remote bash -s
 set -euo pipefail
 cd "$REMOTE_DIR"
-declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN > "$OUT/env.sh"
+declare -p REMOTE_DIR OUT DATA_CONFIG BENCH_CONFIG CACHE MODELS BATCH_SIZE TOKEN_BUDGET JOB CONFIG NUM_GPUS RESUME RUN_NAME HUB_REPO HUB_TOKEN_FILE SETUP_LOG FAILSAFE_MIN GRACE_MIN SAVE_MARGIN_MIN END_MIN EXPORTS EXPORT_REPO > "$OUT/env.sh"
 cp "$SETUP_LOG" "$OUT/setup.out" 2>/dev/null || true  # so it reaches the hub repo with the other logs
 [ -n "$RUN_NAME" ] && rm -f "artifacts/runs/$RUN_NAME/STOP_REQUESTED" "artifacts/runs/$RUN_NAME/STOPPED"  # a resumed run starts clean
 cat > "$OUT/run.sh" <<'RUN'
@@ -490,6 +509,9 @@ if [ "$JOB" = train ]; then
     [ "$code" -eq 0 ] || { echo "train exit $code" > "$OUT/FAILED"; exit 1; }
     [ -f "$RUN_DIR/STOPPED" ] && { cat "$RUN_DIR/STOPPED" > "$OUT/FAILED"; exit 1; }  # saved and stopped on request: resume later
 else
+    for e in $EXPORTS; do  # step 3.6 on the instance: checkpoint from the repo -> artifacts/export/<run>_epoch<k>/
+        HF_TOKEN="$(cat "$HUB_TOKEN_FILE")" step "export_${e%@*}_${e#*@}" uv run python scripts/export_hf.py "${e%@*}" "${e#*@}" --hub-repo "$EXPORT_REPO"
+    done
     step fetch uv run python scripts/fetch.py "$BENCH_CONFIG"
     for m in $MODELS; do
         step "eval_$m" uv run python scripts/eval_model.py --model "$m" ${BATCH_SIZE:+--batch-size "$BATCH_SIZE"} ${TOKEN_BUDGET:+--token-budget "$TOKEN_BUDGET"}
@@ -532,7 +554,8 @@ while :; do
     # time left, from the measured pace since this watchdog started
     step="$(tail -n 1 "$RUN_DIR/log.jsonl" 2>/dev/null | sed -n 's/.*"step": \([0-9]*\).*/\1/p')"
     if [ -n "$step" ]; then
-        if [ -z "$s0" ]; then s0=$step; t0=$now; fi
+        # restart the clock when the log goes back (a resume trims the pulled log to the checkpoint)
+        if [ -z "$s0" ] || [ "$step" -lt "$s0" ]; then s0=$step; t0=$now; fi
         if [ "$step" -gt "$s0" ]; then
             echo $(( (TOTAL - step) * (now - t0) / (step - s0) / 60 + END_MIN )) > "$OUT/remaining_min"
         fi

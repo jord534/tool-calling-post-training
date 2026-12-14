@@ -1,0 +1,276 @@
+[16:56:53] huggingface user: jord534
+[16:56:56] will resume sft_xlam_s0 from step 1750, downloaded from jord534/tool-calling-checkpoints
+[16:56:56] searching: num_gpus=2 gpu_name=A100_SXM4 disk_space>=120 gpu_ram>=79 cuda_vers>=13.0 direct_port_count>=1 reliability>0.98 verified=true rentable=true inet_down>=1000, gpu name ~ A100 SXM
+  56435406  A100 SXM4  80 GB  $2.833/h
+  56435394  A100 SXM4  80 GB  $2.833/h
+  63730085  A100 SXM4  80 GB  $3.034/h
+  59309848  A100 SXM4  80 GB  $3.034/h
+[16:56:59] balance $7.768996685199994 covers ~164 min at $2.833333333333333/h (FAILSAFE_MIN 150)
+[16:57:01] instance 65304913 from offer 56435406, failsafe at 19:27
+[16:57:02] status: None
+[16:57:18] status: loading
+[16:57:35] to watch: ssh -i /Users/jordanbonil/.ssh/id_ed25519 -p 40681 root@216.243.220.249
+[16:57:35]    then: tail -F /root/setup.out /root/tool-calling-post-training/reports/vast_train_65304913/{prepare,pull,train,hub,watchdog}.out
+[16:57:41] setting up
+[15:57:43] installing uv
+downloading uv 0.13.14 x86_64-unknown-linux-gnu
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+[15:57:44] cloning https://github.com/jord534/tool-calling-post-training.git (main)
+Cloning into '/root/tool-calling-post-training'...
+[15:57:45] uv sync: python + packages, 4-5 GB
+Downloading cpython-3.15.2-linux-x86_64-gnu (download) (36.5MiB)
+ Downloaded cpython-3.15.2-linux-x86_64-gnu (download)
+Using CPython 3.15.2
+Creating virtual environment at: .venv
+Resolved 97 packages in 2ms
+   Building tool-calling-post-training @ file:///root/tool-calling-post-training
+      Built tool-calling-post-training @ file:///root/tool-calling-post-training
+Downloading nvidia-nvshmem-cu13 (129.1MiB)
+Downloading nvidia-cuda-nvrtc (44.8MiB)
+Downloading nvidia-cuda-cupti (11.4MiB)
+Downloading sympy (6.0MiB)
+Downloading nvidia-cuda-cccl (3.9MiB)
+Downloading nvidia-cuda-runtime (2.2MiB)
+Downloading tokenizers (3.2MiB)
+Downloading networkx (2.0MiB)
+Downloading nvidia-cufile (1.3MiB)
+Downloading pygments (1.2MiB)
+Downloading nvidia-nccl-cu13 (206.0MiB)
+Downloading nvidia-cusparselt-cu13 (162.3MiB)
+Downloading numpy (15.0MiB)
+Downloading hf-xet (4.1MiB)
+Downloading jedi (4.7MiB)
+Downloading pydantic-core (2.2MiB)
+Downloading nvidia-nvjitlink (44.5MiB)
+Downloading nvidia-cusparse (144.0MiB)
+Downloading triton (272.4MiB)
+Downloading nvidia-cublas (386.1MiB)
+Downloading nvidia-cudnn-cu13 (495.1MiB)
+Downloading nvidia-cufft (208.1MiB)
+Downloading nvidia-cusolver (217.4MiB)
+Downloading pyarrow (52.5MiB)
+Downloading pandas (11.5MiB)
+Downloading debugpy (3.8MiB)
+Downloading transformers (12.9MiB)
+Downloading torch (514.2MiB)
+ Downloaded pygments
+ Downloaded nvidia-cufile
+ Downloaded networkx
+ Downloaded pydantic-core
+ Downloaded nvidia-cuda-runtime
+ Downloaded tokenizers
+ Downloaded debugpy
+ Downloaded hf-xet
+ Downloaded nvidia-cuda-cccl
+ Downloaded sympy
+ Downloaded jedi
+ Downloaded nvidia-cuda-cupti
+ Downloaded transformers
+ Downloaded numpy
+ Downloaded pandas
+ Downloaded nvidia-nvjitlink
+ Downloaded nvidia-cuda-nvrtc
+ Downloaded pyarrow
+ Downloaded nvidia-nvshmem-cu13
+ Downloaded nvidia-cusparse
+ Downloaded nvidia-cusparselt-cu13
+ Downloaded nvidia-nccl-cu13
+ Downloaded nvidia-cufft
+ Downloaded nvidia-cusolver
+ Downloaded triton
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+Prepared 92 packages in 22.38s
+Installed 92 packages in 2.26s
+ + accelerate==1.16.0
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + asttokens==3.0.2
+ + click==8.5.1
+ + comm==0.2.3
+ + cuda-toolkit==13.2.2
+ + datasets==5.2.0
+ + debugpy==1.8.22
+ + dill==0.4.1
+ + executing==2.3.0
+ + filelock==4.3.1
+ + fsspec==2026.9.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + huggingface-hub==2.4.0
+ + idna==3.20
+ + iniconfig==2.3.1
+ + ipykernel==7.4.0
+ + ipython==9.19.1
+ + ipython-pygments-lexers==1.1.1
+ + jedi==0.20.1
+ + jinja2==3.1.6
+ + jupyter-client==8.10.0
+ + jupyter-core==5.9.1
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + matplotlib-inline==0.2.2
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + multiprocess==0.70.19
+ + nest-asyncio2==1.7.4
+ + networkx==3.7
+ + numpy==2.5.5
+ + nvidia-cublas==13.4.1.3
+ + nvidia-cuda-cccl==13.3.5.0.6
+ + nvidia-cuda-cupti==13.2.86
+ + nvidia-cuda-nvrtc==13.2.86
+ + nvidia-cuda-runtime==13.2.86
+ + nvidia-cudnn-cu13==9.26.0.51
+ + nvidia-cufft==12.2.0.57
+ + nvidia-cufile==1.17.1.22
+ + nvidia-cusolver==12.2.0.11
+ + nvidia-cusparse==12.7.10.12
+ + nvidia-cusparselt-cu13==0.8.1
+ + nvidia-nccl-cu13==2.30.7
+ + nvidia-nvjitlink==13.5.37
+ + nvidia-nvshmem-cu13==3.7.2
+ + nvidia-nvtx==13.2.86
+ + packaging==26.4
+ + pandas==3.1.1
+ + parso==0.8.7
+ + pexpect==4.9.0
+ + platformdirs==4.14.8
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pyarrow==26.0.1
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + python-dateutil==4.0.0
+ + pyyaml==6.0.4
+ + pyzmq==27.3.0
+ + regex==2026.11.23
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + stack-data==0.6.3
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + tool-calling-post-training==0.1.0 (from file:///root/tool-calling-post-training)
+ + torch==2.15.0
+ + tornado==6.6.1
+ + tqdm==4.70.1
+ + traitlets==5.16.1
+ + transformers==5.24.0
+ + triton==3.9.0
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + tzdata==2026.6
+ + wcwidth==0.9.5
+ + xxhash==4.1.0
+[15:58:10] checking the gpu
+2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[15:58:18] checking the instance can destroy itself
+[16:58:21] setup done at +1 min: 2.15.0+cu132 13.2 2 x NVIDIA A100-SXM4-80GB
+[16:58:23] running: data, then torchrun on configs/train/sft_xlam_s0.yaml
+[17:00:29] +3 min | prepare | Saving the dataset (1/1 shards): 100%|██████████| 56000/56000 [00:00<00:00, 233366.24 examples/s]
+[17:00:33] balance $7.585740241199996 at $2.833333333333333/h covers ~160 min
+[17:00:45] in jord534/tool-calling-checkpoints: checkpoint of step 1750, ready to resume from
+[17:02:52] +5 min | pull | downloading checkpoints/step_1750.pt
+[17:02:56] balance $7.483284701199995 at $2.833333333333333/h covers ~158 min
+[17:05:16] +8 min | train | step 1756/3500 | epoch 2.01 | loss 0.0015 | grad 0.07 | lr 2.60e-06 | learned 3670/48960 | 2.77s | eta 87 min
+[17:05:20] balance $6.7232624811999955 at $2.833333333333333/h covers ~142 min
+[17:07:40] +10 min | train | step 1809/3500 | epoch 2.07 | loss 0.0048 | grad 0.23 | lr 2.48e-06 | learned 3890/45841 | 2.48s | eta 76 min
+[17:07:46] balance $6.500313641199998 at $2.833333333333333/h covers ~137 min
+[17:10:05] +13 min | train | step 1863/3500 | epoch 2.13 | loss 0.0019 | grad 0.13 | lr 2.36e-06 | learned 4122/46959 | 2.69s | eta 73 min
+[17:10:09] balance $6.387351351199996 at $2.833333333333333/h covers ~135 min
+[17:12:29] +15 min | train | step 1915/3500 | epoch 2.19 | loss 0.0019 | grad 0.13 | lr 2.24e-06 | learned 4210/46967 | 2.77s | eta 73 min
+[17:12:34] balance $6.263635081199997 at $2.833333333333333/h covers ~132 min
+[17:14:53] +17 min | train | step 1934/3500 | epoch 2.21 | loss 0.0020 | grad 0.21 | lr 2.19e-06 | learned 4043/45288 | 2.56s | eta 70 min
+[17:14:58] balance $6.152991341199996 at $2.833333333333333/h covers ~130 min
+[17:17:22] +20 min | train | step 1988/3500 | epoch 2.27 | loss 0.0058 | grad 0.29 | lr 2.07e-06 | learned 4125/44719 | 2.59s | eta 70 min
+[17:17:28] balance $6.0320415211999965 at $2.833333333333333/h covers ~127 min
+[17:19:51] +22 min | train | step 2042/3500 | epoch 2.34 | loss 0.0052 | grad 0.28 | lr 1.95e-06 | learned 4489/47490 | 2.76s | eta 65 min
+[17:19:55] balance $5.930382831199999 at $2.833333333333333/h covers ~125 min
+[17:22:16] +25 min | train | step 2096/3500 | epoch 2.40 | loss 0.0043 | grad 0.21 | lr 1.83e-06 | learned 4057/48704 | 2.95s | eta 64 min
+[17:22:21] balance $5.8239146812000016 at $2.833333333333333/h covers ~123 min
+[17:24:41] +27 min | train | step 2116/3500 | epoch 2.42 | loss 0.0016 | grad 0.14 | lr 1.78e-06 | learned 3885/46607 | 2.71s | eta 63 min
+[17:24:46] balance $5.698303011199997 at $2.833333333333333/h covers ~120 min
+[17:27:06] +30 min | train | step 2167/3500 | epoch 2.48 | loss 0.0021 | grad 0.16 | lr 1.67e-06 | learned 4241/47726 | 2.80s | eta 61 min
+[17:27:10] balance $5.5937573311999955 at $2.833333333333333/h covers ~118 min
+[17:29:30] +32 min | train | step 2220/3500 | epoch 2.54 | loss 0.0136 | grad 0.40 | lr 1.56e-06 | learned 4347/44354 | 2.48s | eta 58 min
+[17:29:35] balance $5.465826251199999 at $2.833333333333333/h covers ~115 min
+[17:32:00] +34 min | train | step 2274/3500 | epoch 2.60 | loss 0.0082 | grad 0.32 | lr 1.44e-06 | learned 4150/46611 | 2.64s | eta 55 min
+[17:32:10] balance $5.340721271199996 at $2.833333333333333/h covers ~113 min
+[17:34:40] +37 min | train | step 2300/3500 | epoch 2.63 | loss 0.0035 | grad 0.20 | lr 1.39e-06 | learned 3998/46319 | 2.57s | eta 55 min
+[17:34:45] balance $5.2438469712 at $2.833333333333333/h covers ~111 min
+[17:37:09] +40 min | train | step 2355/3500 | epoch 2.69 | loss 0.0006 | grad 0.07 | lr 1.28e-06 | learned 3891/43778 | 2.57s | eta 52 min
+[17:37:14] balance $5.120010221199998 at $2.833333333333333/h covers ~108 min; the run needs ~860 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:39:36] +42 min | train | step 2409/3500 | epoch 2.76 | loss 0.0138 | grad 0.62 | lr 1.17e-06 | learned 4358/44759 | 2.46s | eta 49 min
+[17:39:40] balance $4.992301361199999 at $2.833333333333333/h covers ~105 min; the run needs ~406 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:42:05] +45 min | train | step 2450/3500 | epoch 2.80 | loss 0.0054 | grad 0.28 | lr 1.09e-06 | learned 4028/44333 | 2.42s | eta 47 min
+[17:42:09] balance $4.866289651199999 at $2.833333333333333/h covers ~103 min; the run needs ~293 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:44:29] +47 min | train | step 2485/3500 | epoch 2.84 | loss 0.0047 | grad 0.24 | lr 1.02e-06 | learned 4486/49277 | 2.95s | eta 44 min
+[17:44:34] balance $4.7562339911999985 at $2.833333333333333/h covers ~100 min; the run needs ~244 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:46:54] +49 min | train | step 2538/3500 | epoch 2.90 | loss 0.0044 | grad 0.28 | lr 9.26e-07 | learned 4618/48386 | 2.69s | eta 44 min
+[17:46:58] balance $4.6620097112 at $2.833333333333333/h covers ~98 min; the run needs ~199 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:49:18] +52 min | train | step 2590/3500 | epoch 2.96 | loss 0.0035 | grad 0.20 | lr 8.35e-07 | learned 4060/46777 | 2.64s | eta 42 min
+[17:49:23] balance $4.550724601200002 at $2.833333333333333/h covers ~96 min; the run needs ~162 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:51:43] +54 min | train | step 2625/3500 | epoch 3.00 | loss 0.0063 | grad 0.25 | lr 7.75e-07 | learned 4074/45427 | 2.45s | eta 40 min
+[17:51:47] balance $4.4233089912000025 at $2.833333333333333/h covers ~93 min; the run needs ~142 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:54:08] +57 min | train | step 2658/3500 | epoch 3.04 | loss 0.0004 | grad 0.04 | lr 7.21e-07 | learned 4617/47909 | 2.86s | eta 38 min
+[17:54:12] balance $4.3216943512000014 at $2.833333333333333/h covers ~91 min; the run needs ~133 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:56:33] +59 min | train | step 2711/3500 | epoch 3.10 | loss 0.0014 | grad 0.18 | lr 6.37e-07 | learned 4477/46252 | 2.67s | eta 36 min
+[17:56:38] balance $3.629333161200009 at $2.833333333333333/h covers ~76 min; the run needs ~114 min: NOT ENOUGH: it will save and stop at ~20 min left
+[17:56:53] in jord534/tool-calling-checkpoints: checkpoint of step 2625, ready to resume from
+[17:58:59] +61 min | train | step 2765/3500 | epoch 3.16 | loss 0.0015 | grad 0.21 | lr 5.56e-07 | learned 4397/47100 | 2.68s | eta 32 min
+[17:59:03] balance $3.50725331120001 at $2.833333333333333/h covers ~74 min; the run needs ~99 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:01:23] +64 min | train | step 2800/3500 | epoch 3.20 | loss 0.0022 | grad 0.18 | lr 5.06e-07 | learned 3960/47977 | 2.81s | eta 32 min
+[18:01:28] balance $3.4126948412000147 at $2.833333333333333/h covers ~72 min; the run needs ~92 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:03:50] +66 min | train | step 2837/3500 | epoch 3.25 | loss 0.0014 | grad 0.15 | lr 4.56e-07 | learned 4608/46646 | 2.99s | eta 31 min
+[18:03:55] balance $3.2926964312000138 at $2.833333333333333/h covers ~69 min; the run needs ~87 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:06:19] +69 min | train | step 2892/3500 | epoch 3.31 | loss 0.0008 | grad 0.10 | lr 3.85e-07 | learned 3924/47112 | 2.74s | eta 27 min
+[18:06:24] balance $3.151806151200006 at $2.833333333333333/h covers ~66 min; the run needs ~76 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:08:48] +71 min | train | step 2945/3500 | epoch 3.37 | loss 0.0022 | grad 0.18 | lr 3.23e-07 | learned 3835/43283 | 2.34s | eta 25 min
+[18:08:53] balance $3.0506287512000014 at $2.833333333333333/h covers ~64 min; the run needs ~68 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:11:20] +74 min | train | step 2975/3500 | epoch 3.40 | loss 0.0006 | grad 0.09 | lr 2.90e-07 | learned 4376/47900 | 2.61s | eta 23 min
+[18:11:24] balance $2.9413217512000003 at $2.833333333333333/h covers ~62 min; the run needs ~63 min: NOT ENOUGH: it will save and stop at ~20 min left
+[18:13:43] +76 min | train | step 3020/3500 | epoch 3.45 | loss 0.0013 | grad 0.12 | lr 2.43e-07 | learned 4450/48217 | 2.94s | eta 22 min
+[18:13:47] balance $2.820024351199997 at $2.833333333333333/h covers ~59 min; the run needs ~58 min: enough
+[18:16:06] +79 min | train | step 3073/3500 | epoch 3.52 | loss 0.0029 | grad 0.16 | lr 1.93e-07 | learned 4153/44733 | 2.64s | eta 20 min
+[18:16:10] balance $2.6913219411999947 at $2.833333333333333/h covers ~56 min; the run needs ~50 min: enough
+[18:18:30] +81 min | train | step 3126/3500 | epoch 3.58 | loss 0.0029 | grad 0.22 | lr 1.49e-07 | learned 4327/47411 | 2.73s | eta 17 min
+[18:18:34] balance $2.5971673911999957 at $2.833333333333333/h covers ~54 min; the run needs ~44 min: enough
+[18:20:53] +83 min | train | step 3150/3500 | epoch 3.60 | loss 0.0002 | grad 0.03 | lr 1.30e-07 | learned 4690/46025 | 2.53s | eta 16 min
+[18:20:57] balance $2.464376941199994 at $2.833333333333333/h covers ~52 min; the run needs ~42 min: enough
+[18:23:52] +86 min | train | step 3212/3500 | epoch 3.67 | loss 0.0036 | grad 0.37 | lr 8.86e-08 | learned 4220/45807 | 2.70s | eta 13 min
+[18:23:57] balance $2.3315635511999986 at $2.833333333333333/h covers ~49 min; the run needs ~36 min: enough
+[18:26:23] +89 min | train | step 3268/3500 | epoch 3.74 | loss 0.0012 | grad 0.15 | lr 5.77e-08 | learned 4477/46796 | 2.70s | eta 11 min
+[18:26:28] balance $2.2360060012000034 at $2.833333333333333/h covers ~47 min; the run needs ~30 min: enough
+[18:29:01] +92 min | train | step 3325/3500 | epoch 3.80 | loss 0.0008 | grad 0.16 | lr 3.30e-08 | learned 4041/48103 | 2.84s | eta 8 min
+[18:29:05] balance $2.1066327312000084 at $2.833333333333333/h covers ~44 min; the run needs ~24 min: enough
+[18:31:23] +94 min | train | step 3344/3500 | epoch 3.82 | loss 0.0010 | grad 0.19 | lr 2.63e-08 | learned 4068/42855 | 2.56s | eta 7 min
+[18:31:27] balance $1.977789951200002 at $2.833333333333333/h covers ~41 min; the run needs ~23 min: enough
+[18:33:45] +96 min | train | step 3396/3500 | epoch 3.88 | loss 0.0022 | grad 0.27 | lr 1.18e-08 | learned 4197/48205 | 2.80s | eta 5 min
+[18:33:49] balance $1.8716004712000043 at $2.833333333333333/h covers ~39 min; the run needs ~19 min: enough
+[18:36:05] +99 min | train | step 3448/3500 | epoch 3.94 | loss 0.0020 | grad 0.48 | lr 3.00e-09 | learned 4424/46407 | 2.79s | eta 2 min
+[18:36:09] balance $1.747720981200004 at $2.833333333333333/h covers ~37 min; the run needs ~14 min: enough
+[18:38:25] +101 min | train | step 3498/3500 | epoch 4.00 | loss 0.0017 | grad 0.17 | lr 9.60e-12 | learned 3916/50534 | 2.83s | eta 0 min
+[18:38:29] balance $1.64321463120001 at $2.833333333333333/h covers ~34 min; the run needs ~10 min: enough
+[18:40:45] +103 min | hub | dropped 1 older resume state(s), history squashed
+[18:40:49] balance $1.5441263412000126 at $2.833333333333333/h covers ~32 min; the run needs ~10 min: enough
+[18:43:01] all done
+[18:43:01] syncing to the mac
+[18:43:21] instance 65304913 destroyed
+[18:43:21] log: /Users/jordanbonil/Documents/source/tool-calling-post-training/reports/vast_train_20261211_165653.log
+[18:43:21] done in 106 min, results in artifacts/runs/sft_xlam_s0/ and reports/vast_train_65304913/

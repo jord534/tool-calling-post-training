@@ -1,0 +1,7 @@
+downloading config.yaml
+downloading log.jsonl
+downloading run.json
+downloading val.jsonl
+downloading checkpoints/step_1750.pt
+downloading checkpoints/resume_step_1750.pt
+pulled sft_xlam_s0 at step 1750
