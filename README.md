@@ -8,7 +8,14 @@ something.
 
 ## Results
 
-B0 is the base model, SFT is ours, REF is Salesforce's xLAM-1b-fc-r. Percentages with 95% bootstrap intervals.
+![Share of right answers for B0, SFT and REF. When a tool is needed, SFT is close to REF, from 74.5% to 90.2% on BFCL. When no call is right, SFT is at 1.2% on BFCL irrelevance and 1.1% on When2Call, against 69.2% and 43.0% for REF.](reports/results.png)
+
+B0 is the base model, SFT is ours, REF is Salesforce's xLAM-1b-fc-r. On the left the right answer is a tool call, on the right it
+is to call nothing. For When2Call we show 100 minus the over-calling score, so that higher is better everywhere. REF is left out
+of xLAM held-out since it was very likely trained on these rows.
+
+<details>
+<summary>The same results as a table, with 95% bootstrap intervals</summary>
 
 | Score | B0 | SFT | REF |
 | --- | --- | --- | --- |
@@ -20,7 +27,7 @@ B0 is the base model, SFT is ours, REF is Salesforce's xLAM-1b-fc-r. Percentages
 | BFCL irrelevance (right = no call) | 46.2 [40.0, 52.9] | 1.2 [0.0, 2.9] | 69.2 [63.3, 75.4] |
 | When2Call over-calling (lower is better) | 62.4 [60.3, 64.3] | 98.9 [98.4, 99.3] | 57.0 [54.9, 59.1] |
 
-REF is left out of xLAM held-out since it was very likely trained on these rows.
+</details>
 
 - [reports/xlam_reproduction.md](reports/xlam_reproduction.md): the comparison and what we make of it
 - [reports/results_tables.md](reports/results_tables.md): all the tables
@@ -93,8 +100,9 @@ uv run python scripts/choose_checkpoint.py artifacts/runs/sft_xlam_s0
 # 5. export + evaluation, with the token budget the baselines used
 JOB=eval EXPORTS=sft_xlam_s0@3500 EXPORT_REPO=<user>/<private repo> MODELS=sft_xlam_s0_epoch4 TOKEN_BUDGET=236544 scripts/vastai_run.sh
 
-# 6. tables, then the error sample: move the existing csv away, sample, fill its "tag" column, then count
+# 6. tables and figure, then the error sample: move the existing csv away, sample, fill its "tag" column, then count
 uv run python scripts/compare.py --sft sft_xlam_s0_epoch4
+uv run --with matplotlib python scripts/plot_results.py --sft sft_xlam_s0_epoch4
 uv run python scripts/fetch.py configs/eval/benchmarks.yaml
 uv run python scripts/error_sample.py sample sft_xlam_s0_epoch4
 uv run python scripts/error_sample.py count sft_xlam_s0_epoch4
