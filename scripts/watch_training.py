@@ -5,7 +5,7 @@ from pathlib import Path
 
 import matplotlib
 
-# live curves of a training run from its log.jsonl (and val.jsonl): loss vs step, learning rate vs step
+# live curves of a training run from its log.jsonl (and val.jsonl): loss, validation exact match, learning rate vs step
 # the mac's copy of the run folder is refreshed by vastai_run.sh every 2 min; this re-reads it every --every seconds
 # usage: uv run --with matplotlib python scripts/watch_training.py artifacts/runs/sft_xlam_s0
 #        add --png curves.png to write a file instead of opening a window (no screen, or to share)
@@ -51,11 +51,11 @@ def epoch_starts(rows: list[dict]) -> list[int]:
 
 
 #### DRAWING
-def draw(fig, ax_loss, ax_lr, run_dir: Path, window: int):
+def draw(fig, ax_loss, ax_em, ax_lr, run_dir: Path, window: int, val_n: int):
     logs = read_jsonl(run_dir / "log.jsonl")
     vals = read_jsonl(run_dir / "val.jsonl")
-    ax_loss.clear()
-    ax_lr.clear()
+    for ax in (ax_loss, ax_em, ax_lr):
+        ax.clear()
     if not logs:
         ax_loss.set_title(f"{run_dir.name}: no log.jsonl yet")
         return
@@ -72,6 +72,22 @@ def draw(fig, ax_loss, ax_lr, run_dir: Path, window: int):
     ax_loss.legend(loc="upper right", fontsize=8)
     ax_loss.grid(True, which="both", alpha=0.3)
 
+    if vals:
+        # exact match with its 95% interval (normal approximation on val_n examples): two points closer than the band overlap
+        em_rows = [v for v in vals if "val_exact_match" in v]
+        em_steps = [v["step"] for v in em_rows]
+        em = [v["val_exact_match"] for v in em_rows]
+        half = [1.96 * math.sqrt(p * (1 - p) / val_n) for p in em]
+        ax_em.fill_between(em_steps, [p - h for p, h in zip(em, half)], [p + h for p, h in zip(em, half)],
+                           color="#c4501b", alpha=0.15, linewidth=0, label=f"95% interval (n={val_n})")
+        ax_em.plot(em_steps, em, "o-", color="#c4501b", markersize=4, linewidth=1.2, label="val exact match")
+        if any("val_parse_ok" in v for v in em_rows):
+            ax_em.plot(em_steps, [v.get("val_parse_ok", float("nan")) for v in em_rows], "s--", color="#7a7a7a",
+                       markersize=3, linewidth=1, label="val parse ok")
+        ax_em.legend(loc="lower right", fontsize=8)
+    ax_em.set_ylabel("validation")
+    ax_em.grid(True, alpha=0.3)
+
     ax_lr.plot(steps, [r["lr"] for r in logs], color="#2e7d32", linewidth=1.5)
     ax_lr.set_ylabel("learning rate")
     ax_lr.set_xlabel("step")
@@ -79,7 +95,7 @@ def draw(fig, ax_loss, ax_lr, run_dir: Path, window: int):
     ax_lr.grid(True, alpha=0.3)
 
     for s in epoch_starts(logs):  # dashed line at each new epoch, on both panels
-        for ax in (ax_loss, ax_lr):
+        for ax in (ax_loss, ax_em, ax_lr):
             ax.axvline(s, color="grey", linestyle="--", linewidth=0.8)
 
     last = logs[-1]
@@ -96,6 +112,7 @@ if __name__ == "__main__":
     parser.add_argument("run_dir", help="the run folder, e.g. artifacts/runs/sft_xlam_s0")
     parser.add_argument("--every", type=int, default=30, help="seconds between refreshes")
     parser.add_argument("--window", type=int, default=50, help="steps in the moving average")
+    parser.add_argument("--val-n", type=int, default=500, help="validation examples behind exact match, for the interval")
     parser.add_argument("--png", default=None, help="write this image (once) instead of opening a window")
     args = parser.parse_args()
 
@@ -109,13 +126,13 @@ if __name__ == "__main__":
         matplotlib.use("Agg")  # no window
     import matplotlib.pyplot as plt
 
-    fig, (ax_loss, ax_lr) = plt.subplots(2, 1, sharex=True, figsize=(10, 7), height_ratios=[2, 1])
+    fig, (ax_loss, ax_em, ax_lr) = plt.subplots(3, 1, sharex=True, figsize=(10, 9), height_ratios=[2, 1.2, 1])
     if args.png:
-        draw(fig, ax_loss, ax_lr, run_dir, args.window)
+        draw(fig, ax_loss, ax_em, ax_lr, run_dir, args.window, args.val_n)
         fig.savefig(args.png, dpi=150)
         print(f"written to {args.png}")
     else:
         plt.ion()
         while plt.fignum_exists(fig.number):  # closing the window stops the script
-            draw(fig, ax_loss, ax_lr, run_dir, args.window)
+            draw(fig, ax_loss, ax_em, ax_lr, run_dir, args.window, args.val_n)
             plt.pause(args.every)
