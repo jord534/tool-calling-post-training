@@ -11,6 +11,6 @@ models:
     revision: 20e8e2d0d15a9a26b179ec5bba0c51521a4664a4
 
   # added after phase 3, one entry per exported checkpoint
-  # - name: sft_xlam_s0_epoch4
-  #   path: artifacts/export/sft_xlam_s0_epoch4
-  #   revision: null
+  - name: sft_xlam_s0_epoch4
+    path: artifacts/export/sft_xlam_s0_epoch4
+    revision: null
