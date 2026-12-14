@@ -1,0 +1,6 @@
+downloading sft_xlam_s0/checkpoints/step_1750.pt from jord534/tool-calling-checkpoints
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:  15%|█▍        | 32/219 [00:00<00:00, 314.05it/s]Loading weights:  46%|████▌     | 101/219 [00:00<00:00, 529.68it/s]Loading weights:  77%|███████▋  | 168/219 [00:00<00:00, 592.00it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 637.87it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.81s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.81s/it]
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 8393.51it/s]
+check: argmax agreement 1.0000 (>= 0.99), max prob diff 0.0821 (<= 0.05) on 433 answer tokens
+export check FAILED for /root/tool-calling-post-training/artifacts/export/sft_xlam_s0_epoch2: do not evaluate it

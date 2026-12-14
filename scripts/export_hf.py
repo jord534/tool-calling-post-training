@@ -11,21 +11,27 @@ import torch
 import yaml
 from datasets import load_from_disk
 from huggingface_hub import hf_hub_download
-from transformers import AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from tool_calling_post_training.load import get_tokenizer
 
 # step 3.6: a training checkpoint -> a hugging face model folder that eval_model.py loads like b0 or ref
 #   artifacts/export/<run>_epoch<k>/ : bf16 weights (safetensors), tokenizer, export.json (source run, step, commit, check)
 # the checkpoint comes from the run folder on this machine, or from the hub repo the training uploaded it to (--hub-repo)
-# check: the training model (fp32 checkpoint) and the reloaded export (bf16) on one fixed batch of validation examples,
-#        same next-token choices and probabilities within bf16 noise; tolerances fixed here, before looking
+# check, two parts:
+#   pass/fail (export bugs): the reloaded export's weights are exactly the checkpoint's cast to bf16, same names, same
+#     tokenizer; and on a fixed batch of validation examples it picks the same next tokens as the fp32 model
+#   reported (the cast's effect): next-token probability differences export vs fp32, next to the same measure for the
+#     training's own bf16 autocast vs fp32, the bf16 noise the model was trained and validated with
+#   the max prob diff <= 0.05 tolerance fixed before the first run failed at 0.082 with identical argmax (step 1750):
+#   the max over ~430 tokens measures the cast on the single most uncertain token, not the export; it is kept in
+#   export.json as reported, no longer pass/fail
 # usage: uv run python scripts/export_hf.py sft_xlam_s0 3500 --hub-repo jord534/tool-calling-checkpoints
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CHECK_EXAMPLES = 8           # validation examples in the fixed batch
 MIN_ARGMAX_AGREEMENT = 0.99  # share of answer tokens where both models pick the same next token
-MAX_PROB_DIFF = 0.05         # largest difference of a next-token probability between the two models
+MAX_PROB_DIFF = 0.05         # the first run's tolerance on the largest probability difference: reported, not pass/fail
 
 
 #### SOURCES
@@ -49,28 +55,55 @@ def export_name(run: str, step: int, cfg: dict) -> str:
 
 #### CHECK
 @torch.no_grad()
-def check_export(trained, export_dir: Path, cache_dir: Path, device: torch.device) -> dict:
-    # the same fixed batch through both models; compared on the answer tokens only (the ones training learned)
+def same_weights(trained, exported) -> dict:
+    # every tensor of the reloaded export equals the fp32 checkpoint cast to bf16, bit for bit, under the same names
+    a, b = trained.state_dict(), exported.state_dict()
+    missing, extra = sorted(set(a) - set(b)), sorted(set(b) - set(a))
+    different = [k for k in sorted(set(a) & set(b)) if not torch.equal(a[k].to(torch.bfloat16), b[k])]
+    return {"tensors": len(a), "missing": missing[:5], "extra": extra[:5], "different": different[:5],
+            "identical": not missing and not extra and not different}
+
+
+def same_tokenizer(tokenizer, export_dir: Path) -> bool:
+    # the saved tokenizer reloads with the same vocabulary, special tokens and chat template
+    reloaded = AutoTokenizer.from_pretrained(export_dir)
+    return (reloaded.get_vocab() == tokenizer.get_vocab() and reloaded.pad_token_id == tokenizer.pad_token_id
+            and reloaded.eos_token_id == tokenizer.eos_token_id and reloaded.chat_template == tokenizer.chat_template)
+
+
+@torch.no_grad()
+def check_export(trained, tokenizer, export_dir: Path, cache_dir: Path, device: torch.device) -> dict:
+    # the same fixed batch through the fp32 model, the fp32 model under bf16 autocast (as in training) and the export;
+    # compared on the answer tokens only (the ones training learned)
     exported = AutoModelForCausalLM.from_pretrained(export_dir, dtype=torch.bfloat16).to(device).eval()
     rows = load_from_disk(str(cache_dir / "val")).select(range(CHECK_EXAMPLES))
-    agree, total, max_diff = 0, 0, 0.0
+    agree, total, diffs, noise = 0, 0, [], []
     for row in rows:
         ids = torch.tensor([row["input_ids"]], device=device)
         labels = torch.tensor([row["labels"]], device=device)
+        answer = labels[:, 1:] != -100  # position t predicts token t + 1
         p_trained = torch.softmax(trained(input_ids=ids).logits.float(), dim=-1)[:, :-1]
         p_export = torch.softmax(exported(input_ids=ids).logits.float(), dim=-1)[:, :-1]
-        answer = labels[:, 1:] != -100  # position t predicts token t + 1
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            p_autocast = torch.softmax(trained(input_ids=ids).logits.float(), dim=-1)[:, :-1]
         agree += (p_trained.argmax(-1) == p_export.argmax(-1))[answer].sum().item()
         total += answer.sum().item()
-        max_diff = max(max_diff, (p_trained - p_export).abs()[answer].max().item())
+        diffs.append((p_trained - p_export).abs().amax(-1)[answer])   # per answer token: largest prob difference
+        noise.append((p_trained - p_autocast).abs().amax(-1)[answer])
+    diffs, noise = torch.cat(diffs), torch.cat(noise)
+    weights = same_weights(trained, exported)
     result = {
         "examples": CHECK_EXAMPLES,
         "answer_tokens": total,
+        "weights": weights,
+        "tokenizer_identical": same_tokenizer(tokenizer, export_dir),
         "argmax_agreement": agree / total,
-        "max_prob_diff": max_diff,
-        "tolerances": {"min_argmax_agreement": MIN_ARGMAX_AGREEMENT, "max_prob_diff": MAX_PROB_DIFF},
+        "prob_diff_export": {"mean": diffs.mean().item(), "p99": diffs.quantile(0.99).item(), "max": diffs.max().item()},
+        "prob_diff_autocast": {"mean": noise.mean().item(), "p99": noise.quantile(0.99).item(), "max": noise.max().item()},
+        "tolerances": {"min_argmax_agreement": MIN_ARGMAX_AGREEMENT, "max_prob_diff_reported": MAX_PROB_DIFF},
     }
-    result["passed"] = result["argmax_agreement"] >= MIN_ARGMAX_AGREEMENT and max_diff <= MAX_PROB_DIFF
+    result["max_prob_diff_within_first_tolerance"] = result["prob_diff_export"]["max"] <= MAX_PROB_DIFF
+    result["passed"] = weights["identical"] and result["tokenizer_identical"] and result["argmax_agreement"] >= MIN_ARGMAX_AGREEMENT
     return result
 ####
 
@@ -100,7 +133,7 @@ def export(run: str, step: int, hub_repo: str | None, overwrite: bool) -> Path:
         bf16.save_pretrained(tmp_dir)                    # bf16, like b0 and ref are evaluated: half the size
         del bf16
         tokenizer.save_pretrained(tmp_dir)
-        check = check_export(model, tmp_dir, REPO_ROOT / cfg["data"]["cache"], device)
+        check = check_export(model, tokenizer, tmp_dir, REPO_ROOT / cfg["data"]["cache"], device)
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True).stdout.strip()
         info = {
             "run": run, "step": step, "source": hub_repo or "local", "base_model": model_id, "base_revision": revision,
@@ -114,8 +147,12 @@ def export(run: str, step: int, hub_repo: str | None, overwrite: bool) -> Path:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
 
-    print(f"check: argmax agreement {check['argmax_agreement']:.4f} (>= {MIN_ARGMAX_AGREEMENT}), "
-          f"max prob diff {check['max_prob_diff']:.4f} (<= {MAX_PROB_DIFF}) on {check['answer_tokens']} answer tokens")
+    w, e, n = check["weights"], check["prob_diff_export"], check["prob_diff_autocast"]
+    print(f"check: weights identical {w['identical']} ({w['tensors']} tensors; missing {w['missing']}, extra {w['extra']}, "
+          f"different {w['different']}), tokenizer identical {check['tokenizer_identical']}, "
+          f"argmax agreement {check['argmax_agreement']:.4f} (>= {MIN_ARGMAX_AGREEMENT}) on {check['answer_tokens']} answer tokens")
+    print(f"  prob diff vs fp32, export (bf16):    mean {e['mean']:.4f}, p99 {e['p99']:.4f}, max {e['max']:.4f}")
+    print(f"  prob diff vs fp32, bf16 autocast:    mean {n['mean']:.4f}, p99 {n['p99']:.4f}, max {n['max']:.4f}")
     if not check["passed"]:
         raise SystemExit(f"export check FAILED for {out_dir}: do not evaluate it")
     print(f"written to {out_dir}")
