@@ -55,7 +55,7 @@ def count(model: str):
     if bad:
         raise ValueError(f"Untagged or unknown tags (expected one of {TAGS}): {bad}")
     counts = Counter(r["tag"].strip() for r in rows)
-    lines = [f"# {model}: {len(rows)} BFCL errors, tagged by hand", "",
+    lines = [f"# {model}: {len(rows)} BFCL errors, tags checked by hand", "",
              f"A random sample (seed {SEED}) of the errors in `eval/{model}/items.jsonl`; tags in `{csv_path.name}`.", "",
              "| Reason | Count | Share |", "| --- | --- | --- |"]
     for tag, n in counts.most_common():

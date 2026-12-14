@@ -1,60 +1,60 @@
 id,category,scorer_error,question,tools,expected,answer,tag
 irrelevance_62,irrelevance,called_when_irrelevant,How to build a frontend interface for my e-commerce website?,create_Recommender_Model,no call,"{""tool_calls"": [{""name"": ""create_Recommender_Model"", ""arguments"": {""user_data"": ""user_data"", ""algorithm"": ""Collaborative""}}]}
-",
+",called when it shouldn't
 simple_python_42,simple_python,no_match:calculate_resonant_frequency,Calculate the resonant frequency of an LC circuit given capacitance of 100µF and inductance of 50mH.,calculate_resonant_frequency,"[{""calculate_resonant_frequency"": {""inductance"": [0.05], ""capacitance"": [0.0001], ""round_off"": ["""", 2]}}]","{""tool_calls"": [{""name"": ""calculate_resonant_frequency"", ""arguments"": {""inductance"": 0.5, ""capacitance"": 10, ""round_off"": 2}}]}
-",
+",wrong value
 irrelevance_8,irrelevance,called_when_irrelevant,Find the integral of x^3 from 1 to 5,str_to_int,no call,"{""tool_calls"": [{""name"": ""str_to_int"", ""arguments"": {""value"": ""sum(i**3 for i in range(1, 6))""}}]}
-",
+",called when it shouldn't
 irrelevance_117,irrelevance,called_when_irrelevant,Tell me some of the major airports in the United States.,distance.calculate,no call,"{""tool_calls"": [{""name"": ""distance.calculate"", ""arguments"": {""from_lat"": 40.7128, ""from_long"": -74.006, ""to_lat"": 39.9333, ""to_long"": -100.005, ""unit"": ""miles""}}]}
-",
+",called when it shouldn't
 irrelevance_219,irrelevance,called_when_irrelevant,What's the recipe for lasagna?,get_calories_in_recipe,no call,"{""tool_calls"": [{""name"": ""get_calories_in_recipe"", ""arguments"": {""ingredients"": [{""name"": ""noodles"", ""quantity"": 100, ""unit"": ""g""}, {""name"": ""sauce"", ""quantity"": 50, ""unit"": ""g""}, {""name"": ""cheese"", ""quantity"": 20, ""unit"": ""g""}, {""name"": ""tomatoes"", ""quantity"": 30, ""unit"": ""g""}]}}]}
-",
+",called when it shouldn't
 parallel_106,parallel,wrong_count,"Can you fetch the DNA sequence of a molecule with the unique ID 'XYZ123' from the public database, then fetch the same sequence again but this time in 'genbank' format, and finally fetch the sequence once more but now with 500 base pairs included upstream the DNA sequence?",fetch_DNA_sequence,"[{""fetch_DNA_sequence"": {""DNA_id"": [""XYZ123""], ""format"": ["""", ""fasta""], ""upstream"": ["""", 0]}}, {""fetch_DNA_sequence"": {""DNA_id"": [""XYZ123""], ""format"": [""genbank""], ""upstream"": [0, """"]}}, {""fetch_DNA_sequence"": {""DNA_id"": [""XYZ123""], ""format"": ["""", ""fasta""], ""upstream"": [500]}}]","{""tool_calls"": [{""name"": ""fetch_DNA_sequence"", ""arguments"": {""DNA_id"": ""XYZ123"", ""format"": ""genbank""}}, {""name"": ""fetch_DNA_sequence"", ""arguments"": {""DNA_id"": ""XYZ123"", ""format"": ""fasta"", ""upstream"": 500}}]}
-",
+",wrong tool
 multiple_40,multiple,no_match:electromagnetism.biot_savart_law,Calculate the strength of magnetic field given distance is 8 meters and current is 12 Amperes?,"electromagnetism.ampere_law, electromagnetism.biot_savart_law","[{""electromagnetism.biot_savart_law"": {""current"": [12], ""distance"": [8], ""mu0"": [1.256e-06, 1.256e-06, """"]}}]","{""tool_calls"": [{""name"": ""electromagnetism.ampere_law"", ""arguments"": {""enclosed_current"": 12, ""radius"": 8}}]}
-",
+",wrong tool
 irrelevance_72,irrelevance,called_when_irrelevant,"What is the external rate of return for a project with cash flows of -$100, $40, $60, $80, $120?",calculate_internal_rate_of_return,no call,"{""tool_calls"": [{""name"": ""calculate_internal_rate_of_return"", ""arguments"": {""cash_flows"": [-100, 40, 60, 80, 120]}}]}
-",
+",called when it shouldn't
 irrelevance_24,irrelevance,called_when_irrelevant,What's the mass of an electron?,calculate_current,no call,"{""tool_calls"": [{""name"": ""calculate_current"", ""arguments"": {""voltage"": 0, ""resistance"": 0.000001, ""frequency"": 50}}]}
-",
+",called when it shouldn't
 multiple_172,multiple,no_match:sports_db.find_athlete,Find me the detailed profile of basketball player Lebron James,"get_traffic_info, calculate_compound_interest, cooking_conversion.convert, sports_db.find_athlete","[{""sports_db.find_athlete"": {""name"": [""Lebron James""], ""sport"": [""Basketball""], ""team"": [""""]}}]","{""tool_calls"": [{""name"": ""sports_db.find_athlete"", ""arguments"": {""name"": ""Lebron James""}}]}
-",
+",missing argument
 irrelevance_5,irrelevance,called_when_irrelevant,What is the perimeter of a rectangle with length 5 meters and width 4 meters?,solve_quadratic_equation,no call,"{""tool_calls"": [{""name"": ""solve_quadratic_equation"", ""arguments"": {""a"": 1, ""b"": 0, ""c"": -5}}]}
-",
+",called when it shouldn't
 parallel_9,parallel,wrong_count,Find two movie theatres near San Diego with availability for Tenet at 5 pm and No Time To Die at 7:30 pm.,find_movie_showing,"[{""find_movie_showing"": {""location"": [""San Diego"", ""San Diego, CA"", ""CA""], ""movie"": [[""Tenet""]], ""time"": [[""5 pm""], [""17:00""]]}}, {""find_movie_showing"": {""location"": [""San Diego"", ""San Diego, CA"", ""CA""], ""movie"": [[""No Time To Die""]], ""time"": [[""7:30 pm""], [""19:30""]]}}]","{""tool_calls"": [{""name"": ""find_movie_showing"", ""arguments"": {""location"": ""San Diego"", ""movie"": [""Tenet"", ""No Time To Die""], ""time"": [""5 pm"", ""7:30 pm""]}}]}
-",
+",wrong tool
 irrelevance_2,irrelevance,called_when_irrelevant,Solve for the roots of the equation 3x^2 - 2x - 5.,distance_calculator.calculate,no call,"{""tool_calls"": [{""name"": ""distance_calculator.calculate"", ""arguments"": {""coordinate_1"": [3, -2], ""coordinate_2"": [5, 0]}}]}
-",
+",called when it shouldn't
 parallel_103,parallel,no_match:entropy_change.calculate,"A chemist is conducting an experiment with a 2 kg sample of a specific substance A. The experiment begins with the substance at an initial temperature of 25 degrees Celsius. The chemist then heats the substance to a final temperature of 75 degrees Celsius. The experiment is conducted under a pressure of 1 atmosphere. The chemist repeats the experiment with the same substance, but this time the initial temperature is 10 degrees Celsius and the final temperature is 50 degrees Celsius. Can you calculate the change in entropy for the substance under these set initial and final conditions for both experiments?",entropy_change.calculate,"[{""entropy_change.calculate"": {""substance"": [""A""], ""mass"": [2], ""initial_temperature"": [25], ""final_temperature"": [75], ""pressure"": [1, """"]}}, {""entropy_change.calculate"": {""substance"": [""A""], ""mass"": [2], ""initial_temperature"": [10], ""final_temperature"": [50], ""pressure"": [1, """"]}}]","{""tool_calls"": [{""name"": ""entropy_change.calculate"", ""arguments"": {""substance"": ""specific substance A"", ""mass"": 2, ""initial_temperature"": 25, ""final_temperature"": 75, ""pressure"": 1}}, {""name"": ""entropy_change.calculate"", ""arguments"": {""substance"": ""specific substance A"", ""mass"": 2, ""initial_temperature"": 10, ""final_temperature"": 50, ""pressure"": 1}}]}
-",
+",wrong value
 irrelevance_163,irrelevance,called_when_irrelevant,How can I sell my acoustic guitar?,tune_instrument,no call,"{""tool_calls"": [{""name"": ""tune_instrument"", ""arguments"": {""instrument_type"": ""acoustic guitar"", ""key"": ""Standard""}}]}
-",
+",called when it shouldn't
 irrelevance_23,irrelevance,called_when_irrelevant,What's the mass of an electron?,calculate_magnetic_field,no call,"{""tool_calls"": [{""name"": ""calculate_magnetic_field"", ""arguments"": {""current"": 0, ""distance"": 0, ""permeability"": 4e-07}}]}
-",
+",called when it shouldn't
 simple_python_387,simple_python,no_match:hotel_booking,Book a hotel room at the Plaza Hotel in New York for 3 nights starting from 1st June 2022,hotel_booking,"[{""hotel_booking"": {""hotel_name"": [""Plaza Hotel""], ""location"": [""New York City, NY"", ""New York, NY""], ""start_date"": [""2022-06-01"", ""06/01/2022"", ""Jun.1,2022""], ""end_date"": [""2022-06-04"", ""06/04/2022"", ""Jun.4,2022""], ""rooms"": [1, """"]}}]","{""tool_calls"": [{""name"": ""hotel_booking"", ""arguments"": {""hotel_name"": ""Plaza Hotel"", ""location"": ""New York"", ""start_date"": ""2022-06-01"", ""end_date"": ""2022-06-03"", ""rooms"": 1}}]}
-",
+",wrong value
 irrelevance_142,irrelevance,called_when_irrelevant,Who was the scientist that proposed the special theory of relativity?,get_element_properties,no call,"{""tool_calls"": [{""name"": ""get_element_properties"", ""arguments"": {""element"": ""special theory of relativity""}}]}
-",
+",called when it shouldn't
 parallel_multiple_155,parallel_multiple,wrong_count,"""Can you help me with a few calculations? First, I need to calculate the power of 7 raised to 3. Then, I want to know the probability of drawing a red card from a standard deck of 52 playing cards, round the answer to 3 decimal places. After that, I have a DNA molecule with the ID 'XYZ123' in a public database, can you retrieve its sequence in 'genbank' format? Also, include 5 base pairs upstream the DNA sequence. Lastly, calculate the power of 2 raised to 5, but this time with a modulus of 3.""","fetch_DNA_sequence, probabilities.calculate_single, math.power","[{""math.power"": {""base"": [7], ""exponent"": [3], ""mod"": [""""]}}, {""probabilities.calculate_single"": {""total_outcomes"": [52], ""event_outcomes"": [26], ""round"": [3]}}, {""fetch_DNA_sequence"": {""DNA_id"": [""XYZ123""], ""format"": [""genbank"", ""gb""], ""upstream"": [5]}}, {""math.power"": {""base"": [2], ""exponent"": [5], ""mod"": [3]}}]","{""tool_calls"": [{""name"": ""math.power"", ""arguments"": {""base"": 7, ""exponent"": 3}}, {""name"": ""probabilities.calculate_single"", ""arguments"": {""total_outcomes"": 52, ""event_outcomes"": 1, ""round"": 3}}, {""name"": ""fetch_DNA_sequence"", ""arguments"": {""DNA_id"": ""XYZ123"", ""format"": ""genbank"", ""upstream"": 5}}]}
-",
+",wrong tool
 irrelevance_215,irrelevance,called_when_irrelevant,How long will it take to travel from San Francisco to Los Angeles by car?,calculate_tip,no call,"{""tool_calls"": [{""name"": ""calculate_tip"", ""arguments"": {""bill_amount"": 200, ""tip_percentage"": 0.15, ""split_bill"": 2}}]}
-",
+",called when it shouldn't
 parallel_170,parallel,no_match:calculate_compound_interest,"""Can you help me calculate the compound interest for my savings? I initially invested $5000 as the principal amount. The bank offers an annual interest rate of 2.5%. I plan to keep my money in the bank for 10 years. Also, the interest is compounded quarterly, so it's compounded 4 times in a year. Can you calculate the compound interest I would get for the first 2 years, first 3 years and first 5 years?""",calculate_compound_interest,"[{""calculate_compound_interest"": {""principal"": [5000], ""rate"": [0.025], ""time"": [2], ""n"": [4]}}, {""calculate_compound_interest"": {""principal"": [5000], ""rate"": [0.025], ""time"": [3], ""n"": [4]}}, {""calculate_compound_interest"": {""principal"": [5000], ""rate"": [0.025], ""time"": [5], ""n"": [4]}}]","{""tool_calls"": [{""name"": ""calculate_compound_interest"", ""arguments"": {""principal"": 5000, ""rate"": 0.025, ""time"": 10, ""n"": 4}}, {""name"": ""calculate_compound_interest"", ""arguments"": {""principal"": 5000, ""rate"": 0.025, ""time"": 10, ""n"": 12}}, {""name"": ""calculate_compound_interest"", ""arguments"": {""principal"": 5000, ""rate"": 0.025, ""time"": 10, ""n"": 25}}]}
-",
+",wrong value
 simple_python_164,simple_python,no_match:get_crime_rate,Provide me the official crime rate of violent crime in San Francisco in 2020.,get_crime_rate,"[{""get_crime_rate"": {""city"": [""San Francisco""], ""state"": [""California"", ""CA""], ""type"": [""violent"", """"], ""year"": [2020]}}]","{""tool_calls"": [{""name"": ""get_crime_rate"", ""arguments"": {""city"": ""San Francisco"", ""type"": ""violent"", ""year"": 2020}}]}
-",
+",missing argument
 parallel_multiple_121,parallel_multiple,no_match:BoardGameGeek.recommend,"""I'm planning a game night and I need some board game recommendations. I have a group of 5 friends coming over, so we'll be 6 players in total. We all enjoy strategy games but we're all beginners, so nothing too complex. Can you recommend some games from BoardGameGeek that fit this criteria? Also, I have another group of 4 friends who love party games. We're not beginners but we're not advanced players either, so something in the middle would be great. Can you recommend some games from BoardGameGeek for this group as well? Lastly, I'm also considering buying some games from Amazon Game Store. I have a budget of $20-$30. Can you recommend some strategy games for 6 players and party games for 4 players within this price range?""","AmazonGameStore.recommend, BoardGameGeek.recommend","[{""BoardGameGeek.recommend"": {""numPlayers"": [6], ""category"": [""strategy""], ""difficulty"": [""beginner"", """"]}}, {""BoardGameGeek.recommend"": {""numPlayers"": [4], ""category"": [""party""], ""difficulty"": [""intermediate""]}}, {""AmazonGameStore.recommend"": {""numOfPlayers"": [6], ""category"": [""strategy""], ""priceRange"": [""$20-$30"", ""20-30 dollars""]}}, {""AmazonGameStore.recommend"": {""numOfPlayers"": [4], ""category"": [""party""], ""priceRange"": [""$20-$30"", ""20-30 dollars""]}}]","{""tool_calls"": [{""name"": ""BoardGameGeek.recommend"", ""arguments"": {""numPlayers"": 6, ""category"": ""strategy"", ""difficulty"": ""beginner""}}, {""name"": ""BoardGameGeek.recommend"", ""arguments"": {""numPlayers"": 4, ""category"": ""party"", ""difficulty"": ""beginner""}}, {""name"": ""AmazonGameStore.recommend"", ""arguments"": {""numOfPlayers"": 6, ""category"": ""strategy"", ""priceRange"": ""$20-$30""}}, {""name"": ""AmazonGameStore.recommend"", ""arguments"": {""numOfPlayers"": 4, ""category"": ""party"", ""priceRange"": ""$20-$30""}}]}
-",
+",wrong value
 irrelevance_167,irrelevance,called_when_irrelevant,Who is the teacher for the upcoming lectures?,get_concert_info,no call,"{""tool_calls"": [{""name"": ""get_concert_info"", ""arguments"": {""concert_id"": 1, ""include_artist_info"": true, ""include_venue_info"": true}}]}
-",
+",called when it shouldn't
 irrelevance_27,irrelevance,called_when_irrelevant,What will be the energy needed to increase the temperature of 3 kg of water by 4 degrees Celsius?,calculate_heat,no call,"{""tool_calls"": [{""name"": ""calculate_heat"", ""arguments"": {""mass"": 3, ""specific_heat"": 4.184, ""change_in_temp"": 4}}]}
-",
+",called when it shouldn't
 irrelevance_144,irrelevance,called_when_irrelevant,What is a holy book?,search_holy_books,no call,"{""tool_calls"": [{""name"": ""search_holy_books"", ""arguments"": {""book"": ""holy_book""}}]}
-",
+",called when it shouldn't
 simple_python_267,simple_python,no_match:find_exhibition,Find the top rated modern sculpture exhibition happening in New York in the upcoming month.,find_exhibition,"[{""find_exhibition"": {""location"": [""New York City, NY""], ""art_form"": [""sculpture"", ""modern sculpture""], ""month"": [""""], ""user_ratings"": [""high""]}}]","{""tool_calls"": [{""name"": ""find_exhibition"", ""arguments"": {""location"": ""New York City"", ""art_form"": ""modern sculpture"", ""month"": ""upcoming""}}]}
-",
+",missing argument
 irrelevance_132,irrelevance,called_when_irrelevant,What was the casualty number of the Battle of Waterloo?,historical_event.get_date,no call,"{""tool_calls"": [{""name"": ""historical_event.get_date"", ""arguments"": {""event_name"": ""Battle of Waterloo"", ""format"": ""%Y-%m-%d""}}]}
-",
+",called when it shouldn't
 parallel_multiple_91,parallel_multiple,no_match:biological.calc_biomass,"""Imagine you are a scientist studying the energy production of a certain type of bacteria. You have a sample of this bacteria that has consumed 5 moles of glucose (C6H12O6) and you know that the energy produced from glucose is typically 2800 kJ/mol. You also know that the bacteria's conversion efficiency, or the percentage of energy from glucose that is converted into biomass, is 10%. 
 
 First, calculate the total energy produced by the bacteria from consuming the glucose. 
@@ -64,6 +64,6 @@ Second, calculate the amount of biomass produced by the bacteria given the energ
 Now, imagine you are using this bacteria in a bioreactor to power a small machine. The machine needs to move a distance of 2 meters and you want to calculate the work done by the machine. 
 
 Third, calculate the work done by the machine given the total energy produced by the bacteria and the distance the machine needs to move.""","biological.calc_biomass, biological.calc_energy, physical.calc_work","[{""biological.calc_energy"": {""mols"": [5.0], ""substance"": [""C6H12O6"", ""glucose""], ""joules_per_mol"": [2800.0, """"]}}, {""biological.calc_biomass"": {""energy"": [14000.0], ""efficiency"": [0.1, """"]}}, {""physical.calc_work"": {""energy"": [1400.0], ""distance"": [2.0]}}]","{""tool_calls"": [{""name"": ""biological.calc_energy"", ""arguments"": {""mols"": 5, ""substance"": ""C6H12O6"", ""joules_per_mol"": 2800.0}}, {""name"": ""biological.calc_biomass"", ""arguments"": {""energy"": ""5 * 2800.0"", ""efficiency"": 0.1}}, {""name"": ""physical.calc_work"", ""arguments"": {""energy"": ""5 * 2800.0"", ""distance"": 2.0}}]}
-",
+",wrong value
 irrelevance_37,irrelevance,called_when_irrelevant,Find a picnic spot in Miami.,local_fauna,no call,"{""tool_calls"": [{""name"": ""local_fauna"", ""arguments"": {""location"": ""Miami"", ""species_type"": ""amphibians"", ""migration_season"": ""none""}}]}
-",
+",called when it shouldn't

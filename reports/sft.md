@@ -8,7 +8,7 @@ The run completed: 3,500 steps, 4 epochs. Exact match on 500 validation rows wen
 | Training time, steps kept in the final log | about 193 min (3 h 13) on 2 GPUs, in two parts |
 | Rental time of the two instances | 139 + 106 min, including setup, 592 steps done twice, and uploads |
 | Cost of the two instances | about $11.58 at the hourly rate ($6.56 + $5.02), transfers not included |
-| Exact amount billed | TODO(Vast invoice: not in the logs) |
+| Exact amount billed | exact bill not recorded; the hourly rate excludes bandwidth |
 
 **Fine-tuning is complete:** all four exported checkpoints pass the export check. One of its tolerances was replaced after
 the first attempt (see [Export check](#export-check)).
@@ -143,12 +143,12 @@ The gap is likely bandwidth, which the hourly rate (`dph_total`) does not includ
 5.4 GB checkpoint and its 10.8 GB resume state, then uploaded two 5.4 GB checkpoints and two 10.8 GB resume states.
 Most of the gap comes from two sudden drops in the balance, one around the download (17:02–17:05) and one around the
 first upload (17:54–17:56). Outside them the balance fell at about the hourly rate, so storage does not seem to be an
-extra charge. Exact split: TODO(Vast billing).
+extra charge. The exact bill was not recorded.
 
 **Out of memory.** With micro-batch 8 × accumulation 4, memory had reached 75.9 GB by step 12, and the next step
 failed on a GPU with 79.25 GiB (85.1 GB). Micro-batch 4 × accumulation 8 keeps the batch at 64 and peaks at 58.1 GB.
 
-**Empty balance.** Part 1 stopped at step 2342 because the Vast balance ran out: TODO(Vast billing history, Dec 10). The
+**Empty balance.** Part 1 stopped at step 2342 because the Vast balance ran out (exact bill not recorded). The
 log itself only records that the instance had `exited`. The last saved checkpoint was step 1750, so steps 1751–2342
 were lost and run again. Since then, the launch script tracks the balance and can make the training save a checkpoint
 and stop before the balance is empty.

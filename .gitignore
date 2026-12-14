@@ -3,3 +3,5 @@ artifacts/
 .DS_Store
 __pycache__/
 eval/*_limit*/
+playground.py
+playground.ipynb
