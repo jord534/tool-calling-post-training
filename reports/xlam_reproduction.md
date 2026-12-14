@@ -32,6 +32,11 @@ TODO: copy the main rows here (BFCL simple / multiple / parallel / irrelevance, 
 3. **What does the missing "no tool fits" data cost?** TODO: SFT − REF on irrelevance and When2Call; and what the
    8,000 extra rows changed, if run.
 
+### our expectation (written before the run)
+SFT + 8,000 "no tool fits" rows (`sft_xlam_no_tool_s0`), compared with SFT, paired 95% intervals:
+1. Declining improves: BFCL irrelevance rises (difference above 0, interval excluding 0), and When2Call over-calling falls (difference below 0, interval excluding 0).
+2. Calling is kept: on xLAM held-out exact match (2,000 items), the lower bound of the difference stays above −3 points. BFCL calling categories are reported but not decided: with 200–400 items their intervals are wider than ±3.
+
 ## Where SFT fails
 
 30 random BFCL errors tagged by hand: [`<model>_bfcl_errors.md`](.). TODO: the biggest group, and what it suggests to fix next.
