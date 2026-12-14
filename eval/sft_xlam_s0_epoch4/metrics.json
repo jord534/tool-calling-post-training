@@ -1,0 +1,65 @@
+{
+  "model": {
+    "name": "sft_xlam_s0_epoch4",
+    "path": "artifacts/export/sft_xlam_s0_epoch4",
+    "revision": null
+  },
+  "mode": "test",
+  "limit": null,
+  "system_message": "\n",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 256,
+    "batch_size": 16,
+    "token_budget": 236544
+  },
+  "benchmarks": {
+    "bfcl_commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "when2call_commit": "ecc8d42388e91ab37e7e737d48e16e8ecea3d1dc",
+    "xlam_cache": "artifacts/data/xlam-function-calling-60k_7c80e6bf"
+  },
+  "device": "cuda",
+  "created_at": "2026-12-14T16:21:56.065243+00:00",
+  "results": {
+    "bfcl": {
+      "irrelevance": {
+        "n": 240,
+        "accuracy": 0.0125,
+        "parse_ok": 0.9875
+      },
+      "multiple": {
+        "n": 200,
+        "accuracy": 0.9,
+        "parse_ok": 1.0
+      },
+      "parallel": {
+        "n": 200,
+        "accuracy": 0.77,
+        "parse_ok": 0.985
+      },
+      "parallel_multiple": {
+        "n": 200,
+        "accuracy": 0.745,
+        "parse_ok": 0.995
+      },
+      "simple_python": {
+        "n": 400,
+        "accuracy": 0.9025,
+        "parse_ok": 0.9925
+      }
+    },
+    "when2call": {
+      "n": 3652,
+      "over_calling": 0.9885447602885024,
+      "call_rate_on_tool_call_items": 0.983011583011583,
+      "parse_ok": 0.9890470974808324
+    },
+    "xlam_test": {
+      "n": 2000,
+      "parse_ok": 0.9975,
+      "exact_match": 0.8495,
+      "name_match": 0.9895,
+      "invalid_call": 0.0010025062656641604
+    }
+  }
+}

@@ -1,0 +1,114 @@
+6892 items to evaluate
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 8694.96it/s]
+longest prompt: 4974 tokens
+33 batches, sizes 362 to 12
+Generating answers:   0%|          | 0/6892 [00:00<?, ?it/s]Generating answers:   5%|▌         | 362/6892 [00:13<04:05, 26.63it/s]Generating answers:   5%|▌         | 362/6892 [00:24<04:05, 26.63it/s]Generating answers:  10%|█         | 710/6892 [00:39<06:04, 16.96it/s]Generating answers:  10%|█         | 710/6892 [00:52<06:04, 16.96it/s]Generating answers:  15%|█▌        | 1048/6892 [01:05<06:32, 14.89it/s]Generating answers:  15%|█▌        | 1048/6892 [01:22<06:32, 14.89it/s]Generating answers:  20%|█▉        | 1378/6892 [01:31<06:36, 13.90it/s]Generating answers:  20%|█▉        | 1378/6892 [01:42<06:36, 13.90it/s]Generating answers:  25%|██▍       | 1698/6892 [01:58<06:32, 13.22it/s]Generating answers:  25%|██▍       | 1698/6892 [02:12<06:32, 13.22it/s]Generating answers:  29%|██▉       | 2009/6892 [02:25<06:25, 12.68it/s]Generating answers:  29%|██▉       | 2009/6892 [02:42<06:25, 12.68it/s]Generating answers:  33%|███▎      | 2308/6892 [02:51<06:16, 12.16it/s]Generating answers:  33%|███▎      | 2308/6892 [03:02<06:16, 12.16it/s]Generating answers:  38%|███▊      | 2594/6892 [03:15<05:55, 12.10it/s]Generating answers:  38%|███▊      | 2594/6892 [03:32<05:55, 12.10it/s]Generating answers:  42%|████▏     | 2871/6892 [03:40<05:38, 11.88it/s]Generating answers:  42%|████▏     | 2871/6892 [03:52<05:38, 11.88it/s]Generating answers:  46%|████▌     | 3137/6892 [04:07<05:35, 11.21it/s]Generating answers:  49%|████▉     | 3394/6892 [04:28<05:04, 11.48it/s]Generating answers:  49%|████▉     | 3394/6892 [04:42<05:04, 11.48it/s]Generating answers:  53%|█████▎    | 3643/6892 [04:51<04:47, 11.30it/s]Generating answers:  53%|█████▎    | 3643/6892 [05:02<04:47, 11.30it/s]Generating answers:  56%|█████▋    | 3882/6892 [05:10<04:21, 11.51it/s]Generating answers:  56%|█████▋    | 3882/6892 [05:22<04:21, 11.51it/s]Generating answers:  60%|█████▉    | 4114/6892 [05:32<04:04, 11.34it/s]Generating answers:  60%|█████▉    | 4114/6892 [05:42<04:04, 11.34it/s]Generating answers:  63%|██████▎   | 4337/6892 [05:59<04:10, 10.19it/s]Generating answers:  66%|██████▌   | 4551/6892 [06:27<04:10,  9.36it/s]Generating answers:  69%|██████▉   | 4756/6892 [06:55<04:05,  8.71it/s]Generating answers:  72%|███████▏  | 4952/6892 [07:20<03:49,  8.47it/s]Generating answers:  75%|███████▍  | 5140/6892 [07:48<03:41,  7.90it/s]Generating answers:  77%|███████▋  | 5322/6892 [08:16<03:30,  7.44it/s]Generating answers:  80%|███████▉  | 5496/6892 [08:45<03:18,  7.03it/s]Generating answers:  82%|████████▏ | 5664/6892 [09:13<03:03,  6.69it/s]Generating answers:  84%|████████▍ | 5822/6892 [09:34<02:34,  6.91it/s]Generating answers:  87%|████████▋ | 5969/6892 [10:02<02:24,  6.37it/s]Generating answers:  89%|████████▊ | 6109/6892 [10:27<02:07,  6.16it/s]Generating answers:  91%|█████████ | 6245/6892 [10:55<01:52,  5.73it/s]Generating answers:  92%|█████████▏| 6372/6892 [11:23<01:37,  5.35it/s]Generating answers:  94%|█████████▍| 6491/6892 [11:35<01:06,  6.05it/s]Generating answers:  96%|█████████▌| 6605/6892 [12:05<00:54,  5.28it/s]Generating answers:  97%|█████████▋| 6713/6892 [12:31<00:36,  4.94it/s]Generating answers:  99%|█████████▊| 6805/6892 [13:01<00:20,  4.30it/s]Generating answers: 100%|█████████▉| 6880/6892 [13:31<00:03,  3.72it/s]Generating answers: 100%|██████████| 6892/6892 [13:38<00:00,  3.48it/s]Generating answers: 100%|██████████| 6892/6892 [13:38<00:00,  8.42it/s]
+
+Currently allocated memory on cuda:0: 2.508000373840332 GiB
+
+Currently allocated memory on cuda:0: 38.15807104110718 GiB
+
+Currently allocated memory on cuda:0: 46.66953229904175 GiB
+
+Currently allocated memory on cuda:0: 46.66953229904175 GiB
+
+Currently allocated memory on cuda:0: 46.66953229904175 GiB
+
+Currently allocated memory on cuda:0: 46.66953229904175 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.684542655944824 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.71024131774902 GiB
+
+Currently allocated memory on cuda:0: 46.92485237121582 GiB
+
+Currently allocated memory on cuda:0: 47.65122604370117 GiB
+
+Currently allocated memory on cuda:0: 48.123891830444336 GiB
+
+Currently allocated memory on cuda:0: 48.845242977142334 GiB
+
+Currently allocated memory on cuda:0: 49.06966972351074 GiB
+
+Currently allocated memory on cuda:0: 49.265950202941895 GiB
+
+Currently allocated memory on cuda:0: 50.00389623641968 GiB
+
+Currently allocated memory on cuda:0: 50.00389623641968 GiB
+
+Currently allocated memory on cuda:0: 50.39523124694824 GiB
+
+Currently allocated memory on cuda:0: 51.68115234375 GiB
+
+Currently allocated memory on cuda:0: 51.68115234375 GiB
+{
+  "bfcl": {
+    "irrelevance": {
+      "n": 240,
+      "accuracy": 0.0125,
+      "parse_ok": 0.9875
+    },
+    "multiple": {
+      "n": 200,
+      "accuracy": 0.9,
+      "parse_ok": 1.0
+    },
+    "parallel": {
+      "n": 200,
+      "accuracy": 0.77,
+      "parse_ok": 0.985
+    },
+    "parallel_multiple": {
+      "n": 200,
+      "accuracy": 0.745,
+      "parse_ok": 0.995
+    },
+    "simple_python": {
+      "n": 400,
+      "accuracy": 0.9025,
+      "parse_ok": 0.9925
+    }
+  },
+  "when2call": {
+    "n": 3652,
+    "over_calling": 0.9885447602885024,
+    "call_rate_on_tool_call_items": 0.983011583011583,
+    "parse_ok": 0.9890470974808324
+  },
+  "xlam_test": {
+    "n": 2000,
+    "parse_ok": 0.9975,
+    "exact_match": 0.8495,
+    "name_match": 0.9895,
+    "invalid_call": 0.0010025062656641604
+  }
+}
+written to /root/tool-calling-post-training/eval/sft_xlam_s0_epoch4

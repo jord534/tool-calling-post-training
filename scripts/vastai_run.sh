@@ -394,7 +394,11 @@ say "to watch: ssh -i $KEY -p $(get port) root@$(get host)"
 if [ "$JOB" = train ]; then
     say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,pull,train,hub,watchdog}.out"
 else
-    say "   then: tail -F $SETUP_LOG $REMOTE_DIR/$(get out)/{prepare,fetch,eval_b0,eval_ref}.out"
+    # the step names run.sh uses: prepare, fetch, export_<run>_<step> for each EXPORTS, eval_<model> for each MODELS
+    names="prepare fetch"
+    for e in $EXPORTS; do names="$names export_${e%@*}_${e#*@}"; done
+    for m in $MODELS; do names="$names eval_$m"; done
+    say "   then: tail -F $SETUP_LOG $(for n in $names; do printf '%s ' "$REMOTE_DIR/$(get out)/$n.out"; done)"
 fi
 until remote true 2>/dev/null; do
     [ "$(minutes)" -ge $BOOT_TIMEOUT_MIN ] && { say "ssh not reachable after $BOOT_TIMEOUT_MIN min"; exit 1; }
@@ -554,7 +558,8 @@ while :; do
     # time left, from the measured pace since this watchdog started
     step="$(tail -n 1 "$RUN_DIR/log.jsonl" 2>/dev/null | sed -n 's/.*"step": \([0-9]*\).*/\1/p')"
     if [ -n "$step" ]; then
-        if [ -z "$s0" ]; then s0=$step; t0=$now; fi
+        # restart the clock when the log goes back (a resume trims the pulled log to the checkpoint)
+        if [ -z "$s0" ] || [ "$step" -lt "$s0" ]; then s0=$step; t0=$now; fi
         if [ "$step" -gt "$s0" ]; then
             echo $(( (TOTAL - step) * (now - t0) / (step - s0) / 60 + END_MIN )) > "$OUT/remaining_min"
         fi

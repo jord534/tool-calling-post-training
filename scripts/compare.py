@@ -134,7 +134,7 @@ def build(models: dict[str, str], b0: str, sft: str, ref: str, no_tool: str | No
     out += table(["Category", "SFT − REF", "Verdict"], [[c, fmt_diff(d2[c]), within(d2[c], threshold)] for c in REPRODUCED])
     verdicts = [within(d2[c], threshold) for c in REPRODUCED]
     answer = "yes" if all(v.startswith("reproduced") for v in verdicts) else (
-        "no" if any(v.startswith("not") for v in verdicts) else "not decided: more items or seeds needed")
+        "no" if any(v.startswith("not") for v in verdicts) else "not decided: the intervals are wider than ±3 points (they come from the number of test items; more seeds would not narrow them)")
     out += ["", f"**Answer: {answer}.**", ""]
 
     out += ["## Expectation 3: the missing \"no tool fits\" data costs SFT (SFT < REF)", "",

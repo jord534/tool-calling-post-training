@@ -1,0 +1,8 @@
+downloading sft_xlam_s0/checkpoints/step_2625.pt from jord534/tool-calling-checkpoints
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:  16%|█▌        | 35/219 [00:00<00:00, 323.87it/s]Loading weights:  44%|████▍     | 96/219 [00:00<00:00, 483.97it/s]Loading weights:  73%|███████▎  | 159/219 [00:00<00:00, 548.36it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 621.30it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.86s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.86s/it]
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 7974.31it/s]
+check: weights identical True (219 tensors; missing [], extra [], different []), tokenizer identical True, argmax agreement 1.0000 (>= 0.99) on 433 answer tokens
+  prob diff vs fp32, export (bf16):    mean 0.0001, p99 0.0004, max 0.0465
+  prob diff vs fp32, bf16 autocast:    mean 0.0001, p99 0.0006, max 0.0465
+written to /root/tool-calling-post-training/artifacts/export/sft_xlam_s0_epoch3

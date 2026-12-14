@@ -1,0 +1,9 @@
+downloading sft_xlam_s0/config.yaml from jord534/tool-calling-checkpoints
+downloading sft_xlam_s0/checkpoints/step_875.pt from jord534/tool-calling-checkpoints
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights:  14%|█▍        | 31/219 [00:00<00:00, 293.72it/s]Loading weights:  41%|████      | 90/219 [00:00<00:00, 463.97it/s]Loading weights:  67%|██████▋   | 147/219 [00:00<00:00, 511.72it/s]Loading weights:  97%|█████████▋| 212/219 [00:00<00:00, 562.07it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 535.94it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.92s/it]Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.92s/it]
+Loading weights:   0%|          | 0/219 [00:00<?, ?it/s]Loading weights: 100%|██████████| 219/219 [00:00<00:00, 7982.49it/s]
+check: weights identical True (219 tensors; missing [], extra [], different []), tokenizer identical True, argmax agreement 1.0000 (>= 0.99) on 433 answer tokens
+  prob diff vs fp32, export (bf16):    mean 0.0002, p99 0.0101, max 0.0241
+  prob diff vs fp32, bf16 autocast:    mean 0.0002, p99 0.0073, max 0.0241
+written to /root/tool-calling-post-training/artifacts/export/sft_xlam_s0_epoch1
