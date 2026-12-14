@@ -554,8 +554,7 @@ while :; do
     # time left, from the measured pace since this watchdog started
     step="$(tail -n 1 "$RUN_DIR/log.jsonl" 2>/dev/null | sed -n 's/.*"step": \([0-9]*\).*/\1/p')"
     if [ -n "$step" ]; then
-        # restart the clock when the log goes back (a resume trims the pulled log to the checkpoint)
-        if [ -z "$s0" ] || [ "$step" -lt "$s0" ]; then s0=$step; t0=$now; fi
+        if [ -z "$s0" ]; then s0=$step; t0=$now; fi
         if [ "$step" -gt "$s0" ]; then
             echo $(( (TOTAL - step) * (now - t0) / (step - s0) / 60 + END_MIN )) > "$OUT/remaining_min"
         fi
